@@ -285,7 +285,7 @@ just run-edge /dev/ttyACM0
 | Member | Role & Ownership | Primary Focus Areas |
 |:---|:---|:---|
 | **Faris Wirakusuma** ([@fariswirakusuma](https://github.com/fariswirakusuma)) | Lead Architect & Backend Lead | C++20 Vision Engine, AVX2 SIMD, POSIX SHM Ingress, Crow REST Backend, AWS Lambda C++ |
-| **Rasya Khairi** ([@OurangIlang](https://github.com/OurangIlang)) | ML & Frontend Lead | YOLO-World Relabeling, YOLOv8 Training & Layer-Frozen Fine-Tuning, INT8 PTQ Quantization, SvelteKit 5 HMI |
+| **Rasya Khairi** ([@KhairiNjib](https://github.com/KhairiNjib)) | ML & Frontend Lead | YOLO-World Relabeling, YOLOv8 Training & Layer-Frozen Fine-Tuning, INT8 PTQ Quantization, SvelteKit 5 HMI |
 | **Daffa Rizqy Andika** ([@pondwatr](https://github.com/pondwatr)) | Embedded & Hardware Lead | ESP32-S3 Static FreeRTOS Firmware, OV5640 DVP Camera, st7735 LVGL Display|
 
 > See full team profiles, acknowledgments, and code ownership in [**`CONTRIBUTORS.md`**](CONTRIBUTORS.md) and [`.github/CODEOWNERS`](.github/CODEOWNERS).
