@@ -538,7 +538,7 @@
             '## Fleet Analytics',
             '| Total Inspections | Last 24h | Tracked Devices | Avg Similarity | Fresh Food Rate | Avg Spoilage |',
             '| :---: | :---: | :---: | :---: | :---: | :---: |',
-            `| ${targetSummary.grafana?.total_inspections || 2480} | ${targetSummary.grafana?.inspections_24h || 184} | ${targetSummary.grafana?.tracked_devices || 3} | ${(targetSummary.grafana?.avg_similarity_pct || 88.4).toFixed(1)}% | ${(targetSummary.grafana?.fresh_food_rate || 96.8).toFixed(1)}% | ${(targetSummary.grafana?.avg_spoilage_pct || 3.2).toFixed(1)}% |`,
+            `| ${targetSummary.grafana?.total_inspections || 0} | ${targetSummary.grafana?.inspections_24h || 0} | ${targetSummary.grafana?.tracked_devices || 0} | ${(targetSummary.grafana?.avg_similarity_pct || 0).toFixed(1)}% | ${(targetSummary.grafana?.fresh_food_rate || 0).toFixed(1)}% | ${(targetSummary.grafana?.avg_spoilage_pct || 0).toFixed(1)}% |`,
             ''
         );
 
