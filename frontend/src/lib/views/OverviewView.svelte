@@ -527,7 +527,7 @@
                 <button
                     type="button"
                     class="action-pill-btn secondary"
-                    onclick={() => onNavigateTab('Telemetry & Hardware')}
+                    onclick={() => onNavigateTab('Telemetry')}
                 >
                     📈 Full Analytics & Logs
                 </button>
@@ -554,7 +554,7 @@
                 <button
                     type="button"
                     class="view-all-link"
-                    onclick={() => onNavigateTab('Telemetry & Hardware')}
+                    onclick={() => onNavigateTab('Telemetry')}
                 >
                     View All Logs ↗
                 </button>
@@ -606,7 +606,7 @@
                                     <button
                                         type="button"
                                         class="inspect-direct-btn"
-                                        onclick={() => onNavigateTab('Telemetry & Hardware')}
+                                        onclick={() => onNavigateTab('Telemetry')}
                                     >
                                         Inspect Audit Record ↗
                                     </button>

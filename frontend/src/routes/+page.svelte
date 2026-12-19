@@ -48,7 +48,7 @@
         'Live Inspection',
         'Inspection Reports',
         'Batch Inspection',
-        'Telemetry & Hardware',
+        'Telemetry',
         'Settings'
     ];
 
@@ -57,7 +57,7 @@
         'Live Inspection': 'live',
         'Inspection Reports': 'reports',
         'Batch Inspection': 'batch',
-        'Telemetry & Hardware': 'telemetry',
+        'Telemetry': 'telemetry',
         'Settings': 'settings'
     };
 
@@ -135,6 +135,21 @@
     let passRate = $derived(totalPlates > 0 ? (totalAccepted / totalPlates) * 100 : 0.0);
     let bufferedRecords = $state(0);
     let telemetryHistory = $state<TelemetryPayload[]>([]);
+
+    function recordTelemetryPoint(point: TelemetryPayload) {
+        if (!point || point.is_connected === false) return;
+        const previous = telemetryHistory[telemetryHistory.length - 1];
+        if (!previous) {
+            telemetryHistory = [point];
+            return;
+        }
+        if (previous.device_id !== point.device_id || previous.source_type !== point.source_type) {
+            telemetryHistory = [point];
+            return;
+        }
+        if (previous.timestamp === point.timestamp) return;
+        telemetryHistory = [...telemetryHistory.slice(-29), point];
+    }
     let latestOptical = $state<SceneOpticalMetrics | undefined>(undefined);
     let lastRelayTelemetryAt = 0;
     let lastRelayTelemetryFetch = 0;
@@ -319,9 +334,13 @@
                 shouldRunSlowPoll ? fetchRecords(systemConfig.backendUrl) : Promise.resolve(null)
             ]);
 
+            const needsEspTelemetry = !tel || !tel.is_connected ||
+                ((!tel.source_type || tel.source_type === 'live_esp32' || tel.source_type === 'live_camera') &&
+                 tel.temperature == null);
+
             // Cloud relay telemetry is independent of the Live tab / WebSocket,
             // so the Telemetry page also works while the camera view is hidden.
-            if ((!tel || !tel.is_connected || tel.temperature == null) &&
+            if (needsEspTelemetry &&
                 typeof window !== 'undefined' &&
                 Date.now() - lastRelayTelemetryFetch >= 2500) {
                 lastRelayTelemetryFetch = Date.now();
@@ -333,7 +352,7 @@
             }
 
             // If current backend returned no active telemetry, probe local/LAN C++ backends where real ESP32-S3 data arrives
-            if ((!tel || !tel.is_connected || tel.temperature == null) && typeof window !== 'undefined') {
+            if (needsEspTelemetry && typeof window !== 'undefined') {
                 const localBase = await detectLocalBackend(1000);
                 if (localBase && localBase !== systemConfig.backendUrl) {
                     systemConfig.backendUrl = localBase;
@@ -396,8 +415,8 @@
                     is_connected: Boolean(tel.is_connected) || cam.active || isCameraStreamingActive
                 };
                 isOnline = Boolean(telemetry.is_connected);
-                if (telemetry.is_connected && telemetry.temperature != null && !telemetryHistory.some(h => h.timestamp === telemetry.timestamp)) {
-                    telemetryHistory = [...telemetryHistory.slice(-19), telemetry];
+                if (telemetry.is_connected) {
+                    recordTelemetryPoint({ ...telemetry });
                 }
             } else if (relayTelemetryFresh) {
                 isOnline = true;
@@ -409,7 +428,7 @@
                     temperature: telemetry.temperature ?? null,
                     cpu_temperature: telemetry.cpu_temperature ?? null,
                     cpu_load: telemetry.cpu_load ?? null,
-                    is_connected: isCameraStreamingActive && telemetry.temperature != null
+                    is_connected: Boolean(cam.active || isCameraStreamingActive)
                 };
             }
             if (tel?.scene_optical) {
@@ -505,7 +524,7 @@
             } else if (hash.includes('report') || hash.includes('audit')) {
                 targetTab = 'Inspection Reports';
             } else if (hash.includes('telemetry') || hash.includes('hardware')) {
-                targetTab = 'Telemetry & Hardware';
+                targetTab = 'Telemetry';
             } else if (hash.includes('setting')) {
                 targetTab = 'Settings';
             } else if (hash.includes('live') || hash.includes('inspect') || hash.includes('dashboard')) {
@@ -598,6 +617,9 @@
                 telemetry.device_id = e.detail.deviceId;
                 telemetry.is_connected = true;
             }
+            if (e.detail.source === 'device_camera') telemetry.source_type = 'device_camera';
+            else if (e.detail.source === 'live_camera') telemetry.source_type = 'live_camera';
+            else if (e.detail.source === 'mock_video') telemetry.source_type = 'mock_video';
         }
     }
 
@@ -617,6 +639,7 @@
         const fps = Number(e.detail?.fps);
         if (!Number.isFinite(fps)) return;
         cameraStreamFps = Math.max(0, Math.min(60, fps));
+        telemetry.fps = cameraStreamFps;
         if (cameraStreamFps > 0) {
             isCameraStreamingActive = true;
             hasCamera = true;
@@ -634,6 +657,7 @@
         telemetry = {
             ...telemetry,
             device_id: d.device_id ? String(d.device_id) : telemetry.device_id,
+            source_type: d.source_type ? String(d.source_type) : 'live_esp32',
             firmware_version: d.firmware_version ? String(d.firmware_version) : telemetry.firmware_version,
             temperature: d.temperature != null ? Number(d.temperature) : telemetry.temperature,
             cpu_temperature: d.cpu_temperature != null
@@ -654,9 +678,7 @@
         isOnline = true;
         hasCamera = true;
         isCameraStreamingActive = true;
-        if (telemetry.temperature != null && !telemetryHistory.some(h => h.timestamp === telemetry.timestamp)) {
-            telemetryHistory = [...telemetryHistory.slice(-19), { ...telemetry }];
-        }
+        recordTelemetryPoint({ ...telemetry });
     }
 
     function handleBackendUpdated(e: Event) {
@@ -951,15 +973,24 @@
 
             <div 
                 class="view-panel" 
-                class:is-active={activeTab === 'Telemetry & Hardware'} 
-                class:is-hidden={activeTab !== 'Telemetry & Hardware'}
+                class:is-active={activeTab === 'Telemetry'}
+                class:is-hidden={activeTab !== 'Telemetry'}
                 class:slide-forward={transitionDirection === 'forward'}
                 class:slide-backward={transitionDirection === 'backward'}
             >
                 <TelemetryResultLogView
                     currentTelemetry={telemetry}
-                    isActive={activeTab === 'Telemetry & Hardware'}
+                    isActive={activeTab === 'Telemetry'}
                     history={telemetryHistory}
+                    {records}
+                    {realFps}
+                    {realLatencyMs}
+                    {parallelCores}
+                    {serverMemoryMB}
+                    {isOnline}
+                    {hasCamera}
+                    sceneOptical={latestOptical || telemetry?.scene_optical}
+                    onRefresh={() => pollBackendData()}
                 />
             </div>
 

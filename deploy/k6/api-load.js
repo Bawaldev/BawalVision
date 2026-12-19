@@ -11,6 +11,7 @@ const RPS = Number(__ENV.RPS || 40);
 const DURATION = __ENV.DURATION || '15s';
 
 export const options = {
+    discardResponseBodies: true,
     scenarios: {
         api_load: {
             executor: 'constant-arrival-rate',
@@ -34,18 +35,21 @@ export default function () {
     const status = http.get(`${BASE_URL}/camera/status`, { tags: { name: 'camera_status' } });
     check(status, { 'camera status 200': (r) => r.status === 200 });
 
+    const telemetry = http.get(`${BASE_URL}/telemetry/latest`, { tags: { name: 'telemetry_latest' } });
+    check(telemetry, { 'telemetry 200': (r) => r.status === 200 });
+
     if (frameBytes) {
         const headers = {
             'Content-Type': 'image/jpeg',
             'X-Device-ID': 'K6_LOAD_TEST',
             'X-Stream-Source': 'LIVE_CAMERA',
-            'X-Frame-ID': String(__ITER + 1)
+            'X-Frame-ID': String(Date.now())
         };
         if (DEVICE_TOKEN) headers['X-Device-Token'] = DEVICE_TOKEN;
         const frame = http.post(`${BASE_URL}/camera/frame`, frameBytes, {
             headers,
             tags: { name: 'camera_frame' }
         });
-        check(frame, { 'frame accepted': (r) => r.status === 200 || r.status === 429 });
+        check(frame, { 'frame accepted': (r) => r.status === 200 });
     }
 }
