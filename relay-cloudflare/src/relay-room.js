@@ -40,7 +40,8 @@ function expandIpv6(ip) {
 function sameNetwork(a, b) {
     const left = normalizeIp(a);
     const right = normalizeIp(b);
-    if (!left || !right) return true;
+    // Fail closed: missing client IP must not grant same-network access.
+    if (!left || !right) return false;
     if (left === right) return true;
     const leftV6 = left.includes(':');
     const rightV6 = right.includes(':');
@@ -88,8 +89,7 @@ export class RelayRoom {
             if (!includeTelemetry && this.restrictViews) {
                 const expected = this.currentIngestIp() ||
                     String(await this.state.storage.get('ingestIp') || '');
-                includeTelemetry = !expected || !requestIp ||
-                    sameNetwork(expected, requestIp);
+                includeTelemetry = !expected || sameNetwork(expected, requestIp);
             } else if (!includeTelemetry) {
                 includeTelemetry = true;
             }
@@ -116,7 +116,7 @@ export class RelayRoom {
         if (role === 'watch' && this.restrictViews && !viewAuthorized) {
             const expected = this.currentIngestIp() ||
                 String(await this.state.storage.get('ingestIp') || '');
-            if (expected && requestIp && !sameNetwork(expected, requestIp)) {
+            if (expected && !sameNetwork(expected, requestIp)) {
                 return new Response(JSON.stringify({
                     error: 'watch requires the same network as the camera'
                 }), {
@@ -225,7 +225,7 @@ export class RelayRoom {
         for (const watcher of this.state.getWebSockets('watch')) {
             const state = watcher.deserializeAttachment() || {};
             if (this.restrictViews && !state.authorized && ingestIp &&
-                state.ip && !sameNetwork(ingestIp, state.ip)) {
+                !sameNetwork(ingestIp, state.ip)) {
                 try { watcher.close(1008, 'network changed'); } catch {}
                 continue;
             }
@@ -261,7 +261,7 @@ export class RelayRoom {
         for (const watcher of this.state.getWebSockets('watch')) {
             const state = watcher.deserializeAttachment() || {};
             if (this.restrictViews && !state.authorized && ingestIp &&
-                state.ip && !sameNetwork(ingestIp, state.ip)) {
+                !sameNetwork(ingestIp, state.ip)) {
                 try { watcher.close(1008, 'network changed'); } catch {}
                 continue;
             }

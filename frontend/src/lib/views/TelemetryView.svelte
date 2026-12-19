@@ -39,20 +39,29 @@
                 <div class="room-title-box">
                     <h3>Inspection Station 01</h3>
                     <div class="room-meta-strip">
-                        {#if currentTelemetry?.is_connected && currentTelemetry?.temperature != null && currentTelemetry.temperature > 0}
-                            <span class="stat-meta">🌡️ ESP32-S3: {currentTelemetry.temperature.toFixed(1)} °C</span>
+                        {#if currentTelemetry?.source_type === 'device_camera'}
+                            <span class="stat-meta">📷 {currentTelemetry?.camera_model || 'Browser Camera'}</span>
+                            <span class="stat-meta">⚡ {currentTelemetry?.fps != null ? currentTelemetry.fps.toFixed(1) : '0.0'} FPS</span>
+                            {#if currentTelemetry?.width && currentTelemetry?.height}
+                                <span class="stat-meta">🖼️ {currentTelemetry.width}×{currentTelemetry.height}</span>
+                            {/if}
+                            <span class="stat-meta">🔌 {currentTelemetry?.connection_mode || 'browser_camera'}</span>
                         {:else}
-                            <span class="stat-meta dim">🌡️ ESP32-S3: N/A (Offline)</span>
+                            {#if currentTelemetry?.is_connected && currentTelemetry?.temperature != null && currentTelemetry.temperature > 0}
+                                <span class="stat-meta">🌡️ ESP32-S3: {currentTelemetry.temperature.toFixed(1)} °C</span>
+                            {:else}
+                                <span class="stat-meta dim">🌡️ ESP32-S3: N/A (Offline)</span>
+                            {/if}
+                            {#if currentTelemetry?.is_connected && currentTelemetry?.cpu_temperature != null}
+                                <span class="stat-meta">💻 MCU: {currentTelemetry.cpu_temperature.toFixed(1)} °C</span>
+                                <span class="stat-meta">⚡ {currentTelemetry.cpu_load ?? 0} % Load</span>
+                            {:else}
+                                <span class="stat-meta dim">💻 MCU: N/A (Offline)</span>
+                                <span class="stat-meta dim">⚡ CPU: Offline</span>
+                            {/if}
+                            <span class="stat-meta">📡 100 Hz Bus</span>
+                            <span class="stat-meta">🏷️ {currentTelemetry?.is_connected ? (currentTelemetry?.firmware_version || 'v1.0.0') : 'Offline'}</span>
                         {/if}
-                        {#if currentTelemetry?.is_connected && currentTelemetry?.cpu_temperature != null}
-                            <span class="stat-meta">💻 MCU: {currentTelemetry.cpu_temperature.toFixed(1)} °C</span>
-                            <span class="stat-meta">⚡ {currentTelemetry.cpu_load ?? 0} % Load</span>
-                        {:else}
-                            <span class="stat-meta dim">💻 MCU: N/A (Offline)</span>
-                            <span class="stat-meta dim">⚡ CPU: Offline</span>
-                        {/if}
-                        <span class="stat-meta">📡 100 Hz Bus</span>
-                        <span class="stat-meta">🏷️ {currentTelemetry?.is_connected ? (currentTelemetry?.firmware_version || 'v1.0.0') : 'Offline'}</span>
                     </div>
                 </div>
             </div>
@@ -61,7 +70,7 @@
                 <div class="status-indicator-badge">
                     <span class="status-bulb">💡</span>
                     <div class="status-info">
-                        <strong>ESP-IDF Node</strong>
+                        <strong>{currentTelemetry?.source_type === 'device_camera' ? 'Camera Stream' : 'ESP-IDF Node'}</strong>
                         <small>{currentTelemetry?.is_connected ? 'Connected' : 'Standby'}</small>
                     </div>
                 </div>
@@ -150,7 +159,7 @@
                     </div>
                 {:else}
                     <div class="empty-graph-state">
-                        <span>Awaiting continuous telemetry packets from ESP32-S3 sensor hub...</span>
+                        <span>Awaiting continuous telemetry packets from the active ESP32 or browser camera source...</span>
                     </div>
                 {/if}
             </div>

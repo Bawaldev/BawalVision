@@ -1,9 +1,49 @@
-import type { Handle } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import type { Handle } from '@sveltejs/kit/hooks';
+import type { RequestEvent } from '@sveltejs/kit';
+import * as privateEnv from '$app/env/private';
 
 let warnedMissingLambdaToken = false;
 let warnedApiGatewaySigV4 = false;
 let warnedMissingBackend = false;
+
+// Per-client token bucket for proxied backend calls. In-memory is enough for a
+// single Node instance; use a shared store if the dashboard is scaled out.
+const rateBuckets = new Map<string, { tokens: number; last: number }>();
+let rateLimitRps = -1;
+let rateLimitBurst = 120;
+
+function clientKey(event: RequestEvent): string {
+    try {
+        return event.getClientAddress() || 'unknown';
+    } catch {
+        const forwarded = event.request.headers.get('x-forwarded-for');
+        return forwarded?.split(',')[0]?.trim() || 'unknown';
+    }
+}
+
+function allowRequest(key: string): boolean {
+    if (rateLimitRps < 0) {
+        const rps = Number(readEnv('FRONTEND_RATE_LIMIT_RPS') || 60);
+        rateLimitRps = Number.isFinite(rps) ? Math.max(0, rps) : 60;
+        const burst = Number(readEnv('FRONTEND_RATE_LIMIT_BURST') || 120);
+        rateLimitBurst = Number.isFinite(burst) ? Math.max(1, burst) : 120;
+    }
+    if (rateLimitRps <= 0) return true;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key) ?? { tokens: rateLimitBurst, last: now };
+    const elapsed = Math.max(0, (now - bucket.last) / 1000);
+    bucket.tokens = Math.min(rateLimitBurst, bucket.tokens + elapsed * rateLimitRps);
+    bucket.last = now;
+    const allowed = bucket.tokens >= 1;
+    if (allowed) bucket.tokens -= 1;
+    rateBuckets.set(key, bucket);
+    if (rateBuckets.size > 8192) {
+        for (const [k, b] of rateBuckets) {
+            if (now - b.last > 60_000) rateBuckets.delete(k);
+        }
+    }
+    return allowed;
+}
 
 type BackendKind = 'local' | 'lambda' | 'api-gateway' | 'custom';
 
@@ -15,7 +55,7 @@ interface BackendConfig {
 }
 
 function readEnv(name: string): string {
-    const fromSvelte = (env as Record<string, string | undefined>)[name];
+    const fromSvelte = (privateEnv as Record<string, unknown>)[name];
     const fromProcess = (globalThis as any).process?.env?.[name];
     const value = fromSvelte ?? fromProcess;
     return typeof value === 'string' ? value.trim() : '';
@@ -96,6 +136,11 @@ function resolveBackendConfig(isVercel: boolean): BackendConfig {
     return { url, kind, source, forcedMode };
 }
 
+function isLoopbackHost(hostname: string): boolean {
+    const host = hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+}
+
 function getAllowedOrigin(requestOrigin: string | null, requestUrl: URL): string | null {
     if (!requestOrigin) return null;
     try {
@@ -104,8 +149,9 @@ function getAllowedOrigin(requestOrigin: string | null, requestUrl: URL): string
         if (originUrl.host === requestUrl.host) {
             return requestOrigin;
         }
-        // Allow local dev origins
-        if (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') {
+        // Allow local dev origins only when the dashboard itself is local;
+        // never trust localhost origins on a deployed domain.
+        if (isLoopbackHost(requestUrl.hostname) && isLoopbackHost(originUrl.hostname)) {
             return requestOrigin;
         }
     } catch {
@@ -163,6 +209,16 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
 
     if (event.url.pathname.startsWith('/api/') || event.url.pathname.startsWith('/inspections/')) {
+        if (!allowRequest(clientKey(event))) {
+            return new Response(JSON.stringify({ error: 'Too Many Requests' }), {
+                status: 429,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Retry-After': '1',
+                    ...(allowedOrigin ? { 'Access-Control-Allow-Origin': allowedOrigin, Vary: 'Origin' } : {})
+                }
+            });
+        }
         const isVercel = Boolean((globalThis as any).process?.env?.VERCEL);
         const backend = resolveBackendConfig(isVercel);
         const backendUrl = backend.url;
@@ -278,8 +334,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         // Raw external curl requests without Origin or Sec-Fetch-Site must provide their own tokens.
         const isTrustedBrowser = Boolean(
             (originHeader && allowedOrigin) ||
-            event.request.headers.get('sec-fetch-site') === 'same-origin' ||
-            event.request.headers.get('sec-fetch-site') === 'same-site'
+            event.request.headers.get('sec-fetch-site') === 'same-origin'
         );
 
         if (lambdaAuthToken && isTrustedBrowser) {

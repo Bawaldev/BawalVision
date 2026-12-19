@@ -2,7 +2,7 @@
 """
 Generate and maintain a secure .env file for BawalVision.
 Zero secrets in repository: generates cryptographically secure random tokens
-for device authentication, admin API, AWS Lambda auth, PostgreSQL, and Grafana.
+for device authentication, admin API, AWS Lambda auth, and PostgreSQL.
 """
 
 import os
@@ -29,7 +29,6 @@ SECRET_CONFIG = {
     "BAWAL_LAMBDA_AUTH_TOKEN": lambda: generate_hex_token(16),
     "RELAY_INGEST_KEY": lambda: generate_hex_token(24),
     "POSTGRES_PASSWORD": lambda: generate_alphanumeric_password(24),
-    "GRAFANA_ADMIN_PASSWORD": lambda: generate_alphanumeric_password(24),
 }
 
 def parse_env_file(path: Path) -> dict:

@@ -93,7 +93,7 @@ void DiscoveryResponder::run(uint16_t http_port) {
 
         char reply[256] = {0};
         std::snprintf(reply, sizeof(reply),
-                      "{\"service\":\"bawal-vision\",\"version\":\"1.0.0\","
+                      "{\"service\":\"bawal-vision\",\"version\":\"1.1.0\","
                       "\"backend_port\":%u,\"hostname\":\"%s\"}",
                       static_cast<unsigned>(http_port), hostname);
 

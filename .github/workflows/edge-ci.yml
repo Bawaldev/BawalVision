@@ -1,0 +1,137 @@
+name: ESP32-S3 Edge CI (Build -> Browser Flash -> Test)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - 'edge/**'
+      - 'scripts/edge.just'
+      - '.github/workflows/edge-ci.yml'
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - 'edge/**'
+      - 'scripts/edge.just'
+      - '.github/workflows/edge-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-flash-browser:
+    name: Build ESP32-S3 Firmware & Package Web Flasher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Create CI Firmware Config
+        run: |
+          cat > .env <<'EOF'
+          WIFI_SSID=ci-ssid
+          WIFI_PASS=ci-pass
+          BACKEND_IP=127.0.0.1
+          BACKEND_PORT=8080
+          BAWAL_DEVICE_TOKEN=ci-device-token
+          CAMERA_RELAY_URL=wss://ci-relay.invalid
+          RELAY_INGEST_KEY=ci-ingest-key
+          CAMERA_RELAY_DEVICE=ci
+          CAMERA_RELAY_FPS=1
+          EOF
+
+      - name: Build Firmware (ESP-IDF v6.1, ESP32-S3)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
+          target: esp32s3
+          path: edge
+          command: idf.py build
+
+      - name: Package Browser Flasher Site
+        run: |
+          set -euo pipefail
+          mkdir -p flasher-site
+          cp edge/web-flasher/index.html flasher-site/index.html
+          cp edge/build/bootloader/bootloader.bin flasher-site/bootloader.bin
+          cp edge/build/partition_table/partition-table.bin flasher-site/partition-table.bin
+          cp edge/build/bawal_edge_node.bin flasher-site/bawal_edge_node.bin
+          cat > flasher-site/manifest.json <<'EOF'
+          {
+            "name": "BawalVision Edge Node",
+            "version": "1.1.0",
+            "new_install_prompt_erase": true,
+            "builds": [
+              {
+                "chipFamily": "ESP32-S3",
+                "parts": [
+                  { "path": "bootloader.bin", "offset": 0 },
+                  { "path": "partition-table.bin", "offset": 32768 },
+                  { "path": "bawal_edge_node.bin", "offset": 65536 }
+                ]
+              }
+            ]
+          }
+          EOF
+
+      - name: Validate Flasher Site (Browser Assets)
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8099 --directory flasher-site >/dev/null 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          sleep 1
+          curl -fsS http://127.0.0.1:8099/index.html | grep -q "esp-web-install-button"
+          curl -fsS http://127.0.0.1:8099/manifest.json -o /tmp/manifest.json
+          python3 - <<'PY'
+          import json
+          manifest = json.load(open('/tmp/manifest.json'))
+          build = manifest['builds'][0]
+          assert build['chipFamily'] == 'ESP32-S3'
+          parts = {p['path']: p['offset'] for p in build['parts']}
+          assert parts == {
+              'bootloader.bin': 0,
+              'partition-table.bin': 32768,
+              'bawal_edge_node.bin': 65536,
+          }
+          for name in parts:
+              data = open(f'flasher-site/{name}', 'rb').read()
+              assert len(data) > 1024, f'{name} looks empty'
+          print('flasher manifest and firmware binaries validated')
+          PY
+          test "$(stat -c%s flasher-site/bawal_edge_node.bin)" -gt 100000
+
+      - name: Upload Firmware & Flasher Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-web-flasher
+          path: flasher-site/
+
+      - name: Upload GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: flasher-site
+
+  deploy-flasher:
+    name: Deploy Browser Flasher (GitHub Pages)
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    needs: build-flash-browser
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

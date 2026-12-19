@@ -268,7 +268,7 @@ export function generateBatchInspectionMarkdown(
 
     lines.push(
         '',
-        '## Grafana Fleet Analytics',
+        '## Fleet Analytics',
         '| Total Inspections | Last 24h | Tracked Devices | Avg Similarity | Fresh Food Rate | Avg Spoilage |',
         '| :---: | :---: | :---: | :---: | :---: | :---: |',
         '| 2,480 | 184 | 3 | 88.4% | 96.8% | 3.2% |',

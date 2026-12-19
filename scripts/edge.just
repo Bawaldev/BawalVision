@@ -51,6 +51,43 @@ run-edge port=DEFAULT_PORT:
     just build-edge
     just flash-edge {{ port }}
 
+# Serve the built firmware as a browser flasher (Chrome/Edge Web Serial)
+[group('Edge')]
+flash-edge-browser port="8000":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root="{{ justfile_directory() }}"
+    out="$root/.cache_trash/edge-web-flasher"
+    if [ ! -f "$root/edge/build/bawal_edge_node.bin" ]; then
+        echo "[ERROR] Firmware not built yet. Run: just build-edge" >&2
+        exit 1
+    fi
+    rm -rf "$out"
+    mkdir -p "$out"
+    cp "$root/edge/web-flasher/index.html" "$out/index.html"
+    cp "$root/edge/build/bootloader/bootloader.bin" "$out/bootloader.bin"
+    cp "$root/edge/build/partition_table/partition-table.bin" "$out/partition-table.bin"
+    cp "$root/edge/build/bawal_edge_node.bin" "$out/bawal_edge_node.bin"
+    cat > "$out/manifest.json" <<'EOF'
+    {
+      "name": "BawalVision Edge Node",
+      "version": "1.1.0",
+      "new_install_prompt_erase": true,
+      "builds": [
+        {
+          "chipFamily": "ESP32-S3",
+          "parts": [
+            { "path": "bootloader.bin", "offset": 0 },
+            { "path": "partition-table.bin", "offset": 32768 },
+            { "path": "bawal_edge_node.bin", "offset": 65536 }
+          ]
+        }
+      ]
+    }
+    EOF
+    echo "[INFO] Open http://localhost:{{ port }} in Chrome/Edge, plug ESP32-S3 via USB, click Install."
+    cd "$out" && python3 -m http.server "{{ port }}"
+
 [private]
 _idf-exec cmd:
     #!/usr/bin/env bash

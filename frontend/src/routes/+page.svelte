@@ -7,7 +7,6 @@
     import InspectionReportsView from '$lib/views/InspectionReportsView.svelte';
     import BatchInspectionView from '$lib/components/BatchInspectionView.svelte';
     import TelemetryResultLogView from '$lib/views/TelemetryResultLogView.svelte';
-    import GrafanaDashboardView from '$lib/views/GrafanaDashboardView.svelte';
     import SettingsView from '$lib/views/SettingsView.svelte';
 
     import {
@@ -21,7 +20,7 @@
         updateConfidenceThreshold
     } from '$lib/api';
     import { detectLocalBackend, getConfiguredApiBase } from '$lib/backendConfig';
-    import { env as publicEnv } from '$env/dynamic/public';
+    import { PUBLIC_CAMERA_RELAY_URL, PUBLIC_CAMERA_RELAY_DEVICE } from '$app/env/public';
     import { getRelayViewKey } from '$lib/relayConfig';
 
     import type {
@@ -50,7 +49,6 @@
         'Inspection Reports',
         'Batch Inspection',
         'Telemetry & Hardware',
-        'Grafana Dashboard',
         'Settings'
     ];
 
@@ -60,7 +58,6 @@
         'Inspection Reports': 'reports',
         'Batch Inspection': 'batch',
         'Telemetry & Hardware': 'telemetry',
-        'Grafana Dashboard': 'grafana',
         'Settings': 'settings'
     };
 
@@ -259,9 +256,9 @@
     }
 
     async function fetchRelayTelemetry(): Promise<TelemetryPayload | null> {
-        const base = (publicEnv.PUBLIC_CAMERA_RELAY_URL || '').trim();
+        const base = (PUBLIC_CAMERA_RELAY_URL || '').trim();
         if (!base) return null;
-        const device = (publicEnv.PUBLIC_CAMERA_RELAY_DEVICE || 'default').trim() || 'default';
+        const device = (PUBLIC_CAMERA_RELAY_DEVICE || 'default').trim() || 'default';
         const viewKey = getRelayViewKey();
         const url = `${base.replace(/\/+$/, '')}/health?device=${encodeURIComponent(device)}` +
             (viewKey ? `&key=${encodeURIComponent(viewKey)}` : '');
@@ -280,6 +277,7 @@
             };
             return {
                 device_id: t.device_id ? String(t.device_id) : 'ESP32S3',
+                source_type: t.source_type ? String(t.source_type) : 'live_esp32',
                 firmware_version: t.firmware_version ? String(t.firmware_version) : '1.0.0',
                 device_core: num(t.device_core) ?? 0,
                 cpu_temperature: num(t.cpu_temperature) ?? num(t.temperature),
@@ -506,8 +504,6 @@
                 targetTab = 'Batch Inspection';
             } else if (hash.includes('report') || hash.includes('audit')) {
                 targetTab = 'Inspection Reports';
-            } else if (hash.includes('grafana')) {
-                targetTab = 'Grafana Dashboard';
             } else if (hash.includes('telemetry') || hash.includes('hardware')) {
                 targetTab = 'Telemetry & Hardware';
             } else if (hash.includes('setting')) {
@@ -965,16 +961,6 @@
                     isActive={activeTab === 'Telemetry & Hardware'}
                     history={telemetryHistory}
                 />
-            </div>
-
-            <div 
-                class="view-panel" 
-                class:is-active={activeTab === 'Grafana Dashboard'} 
-                class:is-hidden={activeTab !== 'Grafana Dashboard'}
-                class:slide-forward={transitionDirection === 'forward'}
-                class:slide-backward={transitionDirection === 'backward'}
-            >
-                <GrafanaDashboardView />
             </div>
 
             <div 

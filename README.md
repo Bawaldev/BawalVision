@@ -57,7 +57,7 @@ BawalVision is an edge-to-cloud automated computer vision and telemetry system d
 | **Edge Hardware Node** | ESP32-S3, FreeRTOS, LVGL 8, OV5640 DVP| 📖 [`edge/README.md`](edge/README.md) | Deterministic static-allocated FreeRTOS firmware, 20 FPS video streaming over HTTP Keep-Alive, UDP auto-discovery, and local SPI TFT RGB dashboard. |
 | **Frontend Web HMI** | SvelteKit 5 (Runes), TypeScript, Vite, Tailwind CSS, DaisyUI | 📖 [`frontend/README.md`](frontend/README.md) | Real-time supervision dashboard, 30+ FPS live inspection stream, high-throughput batch ZIP uploader, interactive PDF report viewer, and USB Wi-Fi provisioning. |
 | **Machine Learning & Pipeline**| PyTorch, Ultralytics YOLOv8, ONNX, Real-ESRGAN | 📖 [`ml/README.md`](ml/README.md) | Autonomous data gathering, dHash deduplication, zero-shot YOLO-World relabeling, YOLOv8s training, layer-frozen incremental fine-tuning, and INT8 Post-Training Quantization (PTQ). |
-| **Deployment & Orchestration** | Docker Compose, PostgreSQL 16, Grafana OSS, AWS Lambda | 📖 [`deploy/README.md`](deploy/README.md) | Production Docker stack, automated PostgreSQL telemetry persistence, pre-provisioned Grafana analytics, and serverless AWS Lambda C++ container packaging. |
+| **Deployment & Orchestration** | Docker Compose, PostgreSQL 16, AWS Lambda | 📖 [`deploy/README.md`](deploy/README.md) | Production Docker stack, automated PostgreSQL telemetry persistence, built-in fleet analytics, and serverless AWS Lambda C++ container packaging. |
 
 ---
 
@@ -236,7 +236,7 @@ cp .env.example .env
 
 ### 2. Launch Stack
 ```bash
-# Terminal 1: PostgreSQL + frontend + Grafana in Docker
+# Terminal 1: PostgreSQL + frontend in Docker
 just compose-up
 
 # Terminal 2: backend on the host (required for Wi-Fi scanning)

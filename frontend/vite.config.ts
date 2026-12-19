@@ -1,5 +1,9 @@
+import adapterAuto from '@sveltejs/adapter-auto';
+import adapterNode from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
+
+const isNode = (globalThis as any).process?.env?.ADAPTER === 'node';
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, (globalThis as any).process?.cwd?.() || '.', '');
@@ -16,7 +20,14 @@ export default defineConfig(({ mode }) => {
 
 	return {
 		plugins: [
-			sveltekit()
+			sveltekit({
+				adapter: isNode ? adapterNode({ out: 'build' }) : adapterAuto(),
+				alias: { $lib: 'src/lib' },
+				compilerOptions: {
+					runes: ({ filename }) =>
+						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+				}
+			})
 		],
 		server: {
 			host: true,

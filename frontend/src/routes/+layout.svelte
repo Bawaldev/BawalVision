@@ -1,6 +1,6 @@
 <script lang="ts">
     import { afterNavigate } from '$app/navigation';
-    import { env } from '$env/dynamic/public';
+    import { PUBLIC_GA_MEASUREMENT_ID } from '$app/env/public';
     import { onMount } from 'svelte';
     import favicon from '$lib/assets/favicon.svg';
     import '../app.css';
@@ -8,7 +8,7 @@
     let { children } = $props();
 
     // GA4 measurement ID (G-XXXXXXX) from PUBLIC_GA_MEASUREMENT_ID; disabled when unset.
-    const GA_ID = env.PUBLIC_GA_MEASUREMENT_ID;
+    const GA_ID = PUBLIC_GA_MEASUREMENT_ID;
     let gtag: ((...args: unknown[]) => void) | null = null;
 
     onMount(() => {

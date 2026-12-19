@@ -90,7 +90,7 @@
 \end{tabular}
 
 \vspace{0.6cm}
-\section*{Grafana Fleet Analytics}
+\section*{Fleet Analytics}
 #@GRAFANA_SECTION@
 
 \vspace{0.4cm}

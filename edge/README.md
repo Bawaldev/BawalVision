@@ -133,6 +133,10 @@ cd edge && idf.py fullclean
 
 > **Configuration Note**: Wi-Fi credentials (`WIFI_SSID`, `WIFI_PASS`) and backend destination (`BACKEND_IP`, `BACKEND_PORT`) are baked from root `.env` into compile definitions during CMake configuration. Changing `.env` automatically triggers an incremental rebuild.
 
+### Browser Flashing from CI/CD
+
+`.github/workflows/edge-ci.yml` builds the firmware on every push/PR, packages a browser flasher (`edge/web-flasher/` + firmware binaries at the ESP32-S3 flash offsets), validates the artifacts, and deploys the flasher to GitHub Pages on `main`. Open the deployed Pages URL in Chrome/Edge with the ESP32-S3 plugged into USB, click Install, then check the serial log (`All system static tasks started successfully.`) and the dashboard Telemetry tab. The workflow artifact `esp32s3-web-flasher` can also be downloaded and served locally with `python3 -m http.server --directory <artifact>`.
+
 ---
 
 ## 📂 Directory Structure

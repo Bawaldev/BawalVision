@@ -15,6 +15,8 @@ function readConfig(overrides = {}) {
     watcherBufferLimit: Number(overrides.watcherBufferLimit ?? process.env.RELAY_WATCH_BUFFER_LIMIT ?? 512 * 1024),
     heartbeatMs: Number(overrides.heartbeatMs ?? process.env.RELAY_HEARTBEAT_MS ?? 30000),
     staleMs: Number(overrides.staleMs ?? process.env.RELAY_STALE_MS ?? 5000),
+    rateLimitRps: Number(overrides.rateLimitRps ?? process.env.RELAY_RATE_LIMIT_RPS ?? 30),
+    rateLimitBurst: Number(overrides.rateLimitBurst ?? process.env.RELAY_RATE_LIMIT_BURST ?? 60),
     log: overrides.log ?? ((...args) => console.log(new Date().toISOString(), ...args))
   };
 }
@@ -55,6 +57,34 @@ export function createRelayServer(overrides = {}) {
   const config = readConfig(overrides);
   const streams = new Map();
   const startedAt = Date.now();
+  const rateBuckets = new Map();
+
+  function clientKey(req) {
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    return forwarded || req.socket?.remoteAddress || 'unknown';
+  }
+
+  function allowRequest(req) {
+    if (!(config.rateLimitRps > 0)) return true;
+    const now = Date.now();
+    const key = clientKey(req);
+    let bucket = rateBuckets.get(key);
+    if (!bucket) {
+      bucket = { tokens: config.rateLimitBurst, last: now };
+      rateBuckets.set(key, bucket);
+    }
+    const elapsed = Math.max(0, (now - bucket.last) / 1000);
+    bucket.tokens = Math.min(config.rateLimitBurst, bucket.tokens + elapsed * config.rateLimitRps);
+    bucket.last = now;
+    if (rateBuckets.size > 8192) {
+      for (const [k, b] of rateBuckets) {
+        if (now - b.last > 60000) rateBuckets.delete(k);
+      }
+    }
+    if (bucket.tokens < 1) return false;
+    bucket.tokens -= 1;
+    return true;
+  }
 
   function getStream(device) {
     let stream = streams.get(device);
@@ -116,6 +146,10 @@ export function createRelayServer(overrides = {}) {
   }
 
   const server = http.createServer((req, res) => {
+    if (!allowRequest(req)) {
+      jsonResponse(res, 429, { error: 'rate limit exceeded' });
+      return;
+    }
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
@@ -170,6 +204,10 @@ export function createRelayServer(overrides = {}) {
   });
 
   server.on('upgrade', (req, socket, head) => {
+    if (!allowRequest(req)) {
+      writeUpgradeError(socket, 429, 'rate limit exceeded');
+      return;
+    }
     let url;
     try {
       url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);

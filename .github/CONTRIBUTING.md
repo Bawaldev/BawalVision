@@ -14,7 +14,7 @@ BawalVision is structured as a polyglot monorepo. Each subsystem includes its ow
 | [`edge/`](../edge) | ESP32-S3 IoT Node & LVGL Display | C, ESP-IDF v5/v6, FreeRTOS, LVGL | 📖 [`edge/README.md`](../edge/README.md) |
 | [`frontend/`](../frontend) | SvelteKit HMI Operator Portal | SvelteKit 5 (Runes), TypeScript, Vite, Tailwind CSS | 📖 [`frontend/README.md`](../frontend/README.md) |
 | [`ml/`](../ml) | Machine Learning, Training & INT8 PTQ | Python 3.11+, PyTorch, YOLOv8, Real-ESRGAN | 📖 [`ml/README.md`](../ml/README.md) |
-| [`deploy/`](../deploy) | Container Deployment & AWS Lambda | Docker Compose, PostgreSQL 16, Grafana, Lambda C++ | 📖 [`deploy/README.md`](../deploy/README.md) |
+| [`deploy/`](../deploy) | Container Deployment & AWS Lambda | Docker Compose, PostgreSQL 16, Lambda C++ | 📖 [`deploy/README.md`](../deploy/README.md) |
 
 ---
 

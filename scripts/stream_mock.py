@@ -4,7 +4,7 @@ scripts/stream_mock.py - Continuous Mock Video Streamer for BawalVision
 
 Feeds frames from an MP4 file (e.g. examples/banana/banana_sample_one.mp4)
 into the Go backend ingestion API (/api/v1/camera/frame) in an infinite loop,
-simulating a real-time camera feed for the C++ Vision AI engine and Grafana dashboard.
+simulating a real-time camera feed for the C++ Vision AI engine and fleet analytics dashboard.
 """
 
 import argparse

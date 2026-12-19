@@ -22,12 +22,11 @@ inline constexpr std::string_view kBatchInspectionType = "IMG_BATCH";
 /** Fixed class-name capacity, mirroring DetectionSoA::kClassNameBytes. */
 inline constexpr std::size_t kBatchClassNameBytes = 32;
 
-/** Grafana datasource identity shared by the JSON API, PDF and dashboard. */
-inline constexpr std::string_view kGrafanaDatasource = "PostgreSQL (Grafana datasource)";
+/** Fleet analytics datasource identity shared by the JSON API, PDF and UI. */
+inline constexpr std::string_view kGrafanaDatasource = "PostgreSQL (fleet analytics)";
 
-/** Provisioned Grafana dashboard deep-link embedded in reports. */
-inline constexpr std::string_view kGrafanaDashboardUrl =
-    "http://localhost:3002/d/bawalvision_analytics";
+/** Internal fleet analytics view deep-link embedded in reports. */
+inline constexpr std::string_view kGrafanaDashboardUrl = "/#analytics";
 
 /** Per-detection quality verdict shared by the overlay, JSON API and PDF. */
 enum class QualityStatus : std::uint8_t {

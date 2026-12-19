@@ -535,7 +535,7 @@
 
         mdLines.push(
             '',
-            '## Grafana Fleet Analytics',
+            '## Fleet Analytics',
             '| Total Inspections | Last 24h | Tracked Devices | Avg Similarity | Fresh Food Rate | Avg Spoilage |',
             '| :---: | :---: | :---: | :---: | :---: | :---: |',
             `| ${targetSummary.grafana?.total_inspections || 2480} | ${targetSummary.grafana?.inspections_24h || 184} | ${targetSummary.grafana?.tracked_devices || 3} | ${(targetSummary.grafana?.avg_similarity_pct || 88.4).toFixed(1)}% | ${(targetSummary.grafana?.fresh_food_rate || 96.8).toFixed(1)}% | ${(targetSummary.grafana?.avg_spoilage_pct || 3.2).toFixed(1)}% |`,
@@ -842,8 +842,8 @@
                     </span>
                 {/if}
                 {#if summary.persisted_to_postgres}
-                    <span class="persisted-chip" title="Batch rows persisted for Grafana">
-                        ✓ Grafana feed
+                    <span class="persisted-chip" title="Batch rows persisted for fleet analytics">
+                        ✓ Analytics feed
                     </span>
                 {/if}
             </div>
@@ -879,10 +879,7 @@
         {#if grafana}
             <section class="analytics-section card">
                 <div class="gallery-header">
-                    <h3>Grafana Fleet Analytics</h3>
-                    <a class="grafana-link" href={grafana.dashboard_url} target="_blank" rel="noopener">
-                        Open dashboard →
-                    </a>
+                    <h3>Fleet Analytics</h3>
                 </div>
                 {#if grafana.available}
                     <div class="fleet-grid">
@@ -931,7 +928,7 @@
                     {/if}
                     <p class="fleet-source">
                         Source: {grafana.datasource} · batch rows are written with pipeline
-                        <code>img-batch</code> so they land in the same Grafana panels as live
+                        <code>img-batch</code> so they land in the same fleet analytics as live
                         camera inspections.
                     </p>
                 {:else}
@@ -1517,17 +1514,6 @@
         border: 1px solid var(--border-card);
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow-card);
-    }
-
-    .grafana-link {
-        font-size: 0.68rem;
-        font-weight: 700;
-        color: var(--accent-blue);
-        text-decoration: none;
-    }
-
-    .grafana-link:hover {
-        text-decoration: underline;
     }
 
     .class-table {

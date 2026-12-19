@@ -157,6 +157,41 @@ jobs:
           CACHE_DIR=.cache_trash \
           ./deploy/test_api.sh
 
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Load Test (k6)
+        run: |
+          set -euo pipefail
+          printf '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAAPAA8BAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPx8Af//Z' \
+            | base64 -d > .cache_trash/k6_frame.jpg
+
+          CROW_BIND=127.0.0.1 \
+          CROW_PORT=18081 \
+          DISCOVERY_PORT=18766 \
+          DB_HOST=127.0.0.1 \
+          DB_PORT=1 \
+          BAWAL_RATE_LIMIT_RPS=0 \
+          ./services/build/bin/bawal_backend > backend-k6.log 2>&1 &
+          k6_backend_pid=$!
+          cleanup_k6() {
+            kill "${k6_backend_pid}" 2>/dev/null || true
+            wait "${k6_backend_pid}" 2>/dev/null || true
+          }
+          trap cleanup_k6 EXIT
+
+          for _ in $(seq 1 60); do
+            if curl -fsS --max-time 2 http://127.0.0.1:18081/api/v1/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          BASE_URL=http://127.0.0.1:18081/api/v1 \
+          FRAME_FILE="${PWD}/.cache_trash/k6_frame.jpg" \
+          RPS=40 DURATION=15s \
+          k6 run deploy/k6/api-load.js
+
       - name: Upload Backend Logs on Failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -164,5 +199,6 @@ jobs:
           name: backend-ci-logs
           path: |
             backend.log
+            backend-k6.log
             .cache_trash/*.txt
           if-no-files-found: ignore

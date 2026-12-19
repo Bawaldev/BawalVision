@@ -10,6 +10,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "bawal/backend/rate_limit.hpp"
 #include "bawal/backend/state.hpp"
 #include "bawal/fwd.hpp"
 #include "bawal/ipc/shm_producer.hpp"
@@ -33,6 +34,7 @@ struct ServerConfig {
 struct alignas(8) FrameIngressRequest {
     std::string device_id;
     std::string camera_model;
+    std::string source_type;
     std::vector<uint8_t> image;
     uint32_t frame_id{0};
     uint32_t free_heap_internal{0};
@@ -91,7 +93,7 @@ public:
     /** Verify admin token for hardware actuation, config changes, and device resets. */
     [[nodiscard]] bool verifyAdminAuth(const crow::request& req) const noexcept;
 
-    [[nodiscard]] crow::App<crow::CORSHandler>& app() noexcept { return m_app; }
+    [[nodiscard]] auto& app() noexcept { return m_app; }
 
 private:
     void registerRoutes();
@@ -110,7 +112,7 @@ private:
     ServerConfig m_config;
     Database* m_database{nullptr};
     server::RollingImageStore* m_image_store{nullptr};
-    crow::App<crow::CORSHandler> m_app;
+    crow::App<crow::CORSHandler, RateLimitMiddleware> m_app;
     std::atomic<double> m_confidence_threshold{0.35};
     std::function<void(const std::string&)> m_peer_callback;
     bawal::vision::FoodClassifier* m_batch_classifier{nullptr};

@@ -1,0 +1,16 @@
+name: BawalVision CodeQL config
+
+paths-ignore:
+  - services/third_party/**
+  - services/build/**
+  - services/build-tsan/**
+  - edge/managed_components/**
+  - edge/build/**
+  - frontend/node_modules/**
+  - frontend/build/**
+  - frontend/.svelte-kit/**
+  - relay/node_modules/**
+  - relay-cloudflare/node_modules/**
+  - ml/AI1/dataset/**
+  - ml/dataset/**
+  - "**/*.min.js"

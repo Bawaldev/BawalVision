@@ -9,6 +9,12 @@
         cpuLoad?: number | null;
         firmwareVersion?: string;
         sceneOptical?: SceneOpticalMetrics;
+        sourceType?: string;
+        cameraModel?: string | null;
+        fps?: number | null;
+        width?: number | null;
+        height?: number | null;
+        connectionMode?: string | null;
     }
 
     let {
@@ -18,12 +24,22 @@
         temperature = null,
         cpuLoad = null,
         firmwareVersion = '1.0.4',
-        sceneOptical = undefined
+        sceneOptical = undefined,
+        sourceType = 'live_esp32',
+        cameraModel = null,
+        fps = null,
+        width = null,
+        height = null,
+        connectionMode = null
     }: Props = $props();
+
+    // Browser/phone cameras have no MCU temperature sensors; report stream
+    // telemetry (source, model, FPS, resolution) instead of faking ESP data.
+    let isCameraSource = $derived(sourceType === 'device_camera');
 
     // ESP32-S3 real temperature, CPU temp, and CPU utility are available if connected or simulated in mock mode
     let isDeviceActive = $derived(
-        (Boolean(isConnected) && temperature != null && temperature > 0) || isMock
+        (Boolean(isConnected) && !isCameraSource && temperature != null && temperature > 0) || isMock
     );
 
     let displayRealTemp = $derived(
@@ -44,6 +60,8 @@
                 <p class="sub-label">
                     {#if isMock}
                         Simulated Node Telemetry (MOCK_VIDEO_CAM)
+                    {:else if isCameraSource}
+                        Live Camera Stream Telemetry ({connectionMode || sourceType})
                     {:else if isDeviceActive}
                         ESP-IDF Live ESP32-S3 Real Temperature
                     {:else}
@@ -65,30 +83,57 @@
 
     <!-- Horizontal IoT Metrics Strip -->
     <div class="metrics-row">
-        <div class="stat-item" class:is-disabled={!isDeviceActive}>
-            <span class="icon">🌡️</span>
-            <div class="stat-text">
-                {#if isDeviceActive && displayRealTemp != null}
-                    <span class="val">{displayRealTemp.toFixed(1)} <small>°C</small></span>
-                    <span class="stat-tag">{isMock ? 'Node Temp (Sim)' : 'ESP32-S3 Temp'}</span>
-                {:else}
-                    <span class="val na">-- <small>°C</small></span>
-                    <span class="stat-tag offline">Offline</span>
-                {/if}
+        {#if isCameraSource}
+            <div class="stat-item" class:is-disabled={!isConnected}>
+                <span class="icon">🎞️</span>
+                <div class="stat-text">
+                    {#if isConnected && fps != null}
+                        <span class="val">{fps.toFixed(1)} <small>FPS</small></span>
+                        <span class="stat-tag">Stream FPS</span>
+                    {:else}
+                        <span class="val na">-- <small>FPS</small></span>
+                        <span class="stat-tag offline">Offline</span>
+                    {/if}
+                </div>
             </div>
-        </div>
-        <div class="stat-item" class:is-disabled={!isDeviceActive}>
-            <span class="icon">⚡</span>
-            <div class="stat-text">
-                {#if isDeviceActive && displayCpuLoad != null}
-                    <span class="val">{displayCpuLoad} <small>%</small></span>
-                    <span class="stat-tag">{isMock ? 'Vision Load (Sim)' : 'CPU Load'}</span>
-                {:else}
-                    <span class="val na">-- <small>%</small></span>
-                    <span class="stat-tag offline">Offline</span>
-                {/if}
+            <div class="stat-item" class:is-disabled={!isConnected}>
+                <span class="icon">📷</span>
+                <div class="stat-text">
+                    {#if isConnected}
+                        <span class="val">{width && height ? `${width}×${height}` : 'Camera'}</span>
+                        <span class="stat-tag">{cameraModel || 'Browser Camera'}</span>
+                    {:else}
+                        <span class="val na">--</span>
+                        <span class="stat-tag offline">Offline</span>
+                    {/if}
+                </div>
             </div>
-        </div>
+        {:else}
+            <div class="stat-item" class:is-disabled={!isDeviceActive}>
+                <span class="icon">🌡️</span>
+                <div class="stat-text">
+                    {#if isDeviceActive && displayRealTemp != null}
+                        <span class="val">{displayRealTemp.toFixed(1)} <small>°C</small></span>
+                        <span class="stat-tag">{isMock ? 'Node Temp (Sim)' : 'ESP32-S3 Temp'}</span>
+                    {:else}
+                        <span class="val na">-- <small>°C</small></span>
+                        <span class="stat-tag offline">Offline</span>
+                    {/if}
+                </div>
+            </div>
+            <div class="stat-item" class:is-disabled={!isDeviceActive}>
+                <span class="icon">⚡</span>
+                <div class="stat-text">
+                    {#if isDeviceActive && displayCpuLoad != null}
+                        <span class="val">{displayCpuLoad} <small>%</small></span>
+                        <span class="stat-tag">{isMock ? 'Vision Load (Sim)' : 'CPU Load'}</span>
+                    {:else}
+                        <span class="val na">-- <small>%</small></span>
+                        <span class="stat-tag offline">Offline</span>
+                    {/if}
+                </div>
+            </div>
+        {/if}
     </div>
 
     <!-- Mini Telemetry Level Meters -->

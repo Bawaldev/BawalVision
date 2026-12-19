@@ -72,3 +72,41 @@ jobs:
           else
             echo "✓ No raw dataset images tracked in git index."
           fi
+
+  sast-semgrep:
+    name: Semgrep SAST (C/C++, JS/TS, Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Semgrep
+        run: python -m pip install --disable-pip-version-check semgrep
+
+      - name: Run Semgrep
+        run: |
+          semgrep scan --sarif --output semgrep.sarif \
+            --config p/security-audit --config p/cpp --config p/javascript --config p/python \
+            --exclude services/third_party --exclude services/build \
+            --exclude edge/managed_components --exclude edge/build \
+            --exclude frontend/node_modules --exclude frontend/build --exclude frontend/.svelte-kit \
+            --exclude relay/node_modules --exclude relay-cloudflare/node_modules \
+            --exclude ml/AI1/dataset --exclude ml/dataset \
+            services edge/main frontend/src relay relay-cloudflare/src scripts ml || true
+
+      - name: Upload Semgrep SARIF
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep

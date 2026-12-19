@@ -110,6 +110,12 @@
             cpuLoad={isOnline && (telemetry?.is_connected ?? false) ? telemetry?.cpu_load : null}
             firmwareVersion={telemetry?.firmware_version}
             sceneOptical={sceneOptical || telemetry?.scene_optical}
+            sourceType={telemetry?.source_type}
+            cameraModel={telemetry?.camera_model}
+            fps={telemetry?.fps}
+            width={telemetry?.width}
+            height={telemetry?.height}
+            connectionMode={telemetry?.connection_mode}
         />
 
         <!-- 4. Manual Controls (Action & Trigger Bar) -->

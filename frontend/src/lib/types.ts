@@ -83,9 +83,15 @@ export interface TelemetryPayload {
     device_id: string;
     mock_id?: string;
     video_uuid?: string;
-    source_type?: 'live_esp32' | 'mock_video' | string;
-    telemetry_struct?: 'TelemetryIngressPayload' | 'MockTelemetryPayload' | string;
+    source_type?: 'live_esp32' | 'mock_video' | 'device_camera' | 'live_camera' | string;
+    telemetry_struct?: 'TelemetryIngressPayload' | 'MockTelemetryPayload' | 'CameraIngressTelemetry' | string;
     device_name?: string;
+    connection_mode?: string;
+    fps?: number;
+    frames_total?: number;
+    width?: number;
+    height?: number;
+    hardware_telemetry_available?: boolean;
     firmware_version: string;
     device_core: number;
     cpu_temperature?: number | null;

@@ -828,18 +828,31 @@ void wifi_init_sta(void) {
     s_wifi_initialized = true;
 }
 
+static bool constant_time_equals(const char *lhs, const char *rhs) {
+    if (!lhs || !rhs) return false;
+    const size_t lhs_len = strlen(lhs);
+    const size_t rhs_len = strlen(rhs);
+    if (lhs_len != rhs_len) return false;
+    unsigned char diff = 0;
+    for (size_t i = 0; i < lhs_len; ++i) {
+        diff |= (unsigned char)(lhs[i] ^ rhs[i]);
+    }
+    return diff == 0;
+}
+
 static bool is_request_authorized(httpd_req_t *req) {
     if (CONFIG_DEVICE_AUTH_TOKEN[0] == '\0') {
         return true;
     }
     char buf[128] = {0};
     if (httpd_req_get_hdr_value_str(req, "X-Device-Token", buf, sizeof(buf)) == ESP_OK) {
-        if (strcmp(buf, CONFIG_DEVICE_AUTH_TOKEN) == 0) {
+        if (constant_time_equals(buf, CONFIG_DEVICE_AUTH_TOKEN)) {
             return true;
         }
     }
     if (httpd_req_get_hdr_value_str(req, "Authorization", buf, sizeof(buf)) == ESP_OK) {
-        if (strncmp(buf, "Bearer ", 7) == 0 && strcmp(buf + 7, CONFIG_DEVICE_AUTH_TOKEN) == 0) {
+        if (strncmp(buf, "Bearer ", 7) == 0 &&
+            constant_time_equals(buf + 7, CONFIG_DEVICE_AUTH_TOKEN)) {
             return true;
         }
     }
@@ -848,7 +861,7 @@ static bool is_request_authorized(httpd_req_t *req) {
         if (httpd_req_get_url_query_str(req, buf, sizeof(buf)) == ESP_OK) {
             char param[64] = {0};
             if (httpd_query_key_value(buf, "token", param, sizeof(param)) == ESP_OK) {
-                if (strcmp(param, CONFIG_DEVICE_AUTH_TOKEN) == 0) {
+                if (constant_time_equals(param, CONFIG_DEVICE_AUTH_TOKEN)) {
                     return true;
                 }
             }

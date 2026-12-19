@@ -518,12 +518,12 @@ BatchReportSummary BatchInspector::processZipBuffer(
         grafana_section += fmt::format(
             "\\vspace{{0.15cm}}\n\\noindent\\small This batch is persisted with pipeline "
             "\\texttt{{img-batch}} and device \\texttt{{BATCH\\_IMG\\_UPLOAD}}, so its trays "
-            "feed the same Grafana panels as live camera inspections.\n");
+            "feed the same fleet analytics panels as live camera inspections.\n");
     } else {
         grafana_section =
             "\\noindent\\textcolor{reviewamber}{\\textbf{PostgreSQL datasource unreachable "
             "at report time.}} The fleet analytics section is omitted; this batch PDF was "
-            "still generated from the in-memory inspection results. The Grafana dashboard "
+            "still generated from the in-memory inspection results. The fleet analytics dashboard "
             "(\\texttt{bawalvision\\_analytics}) resumes automatically once the database is "
             "back online.\n";
     }

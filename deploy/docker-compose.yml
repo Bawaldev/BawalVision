@@ -1,13 +1,4 @@
 services:
-  # Load test only: `docker compose --profile bench run --rm bench`
-  bench:
-    profiles: ["bench"]
-    image: skandyla/wrk
-    command: -t12 -c400 -d30s --latency http://bawal_backend:8080/api/v1/bench-raw
-    networks:
-      - bawal-net
-    depends_on:
-      - bawal_backend
   postgres:
     image: postgres:16-alpine
     container_name: bawal_postgres
@@ -17,7 +8,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env. Run 'just setup'}
       POSTGRES_DB: ${POSTGRES_DB:-bawal_vision}
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      # Database is only for the host backend/frontend; never expose it on LAN.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/shema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
@@ -128,37 +120,8 @@ services:
     networks:
       - bawal-net
 
-  grafana:
-    image: grafana/grafana-oss:latest
-    container_name: bawal_grafana
-    restart: unless-stopped
-    ports:
-      - "${GRAFANA_PORT:-3002}:3000"
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required in .env. Run 'just setup'}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_SECURITY_ALLOW_EMBEDDING: "true"
-      GF_AUTH_ANONYMOUS_ENABLED: "${GRAFANA_AUTH_ANONYMOUS_ENABLED:-false}"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      GF_USERS_DEFAULT_THEME: "light"
-      GF_AUTH_ANONYMOUS_ORG_NAME: Main Org.
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env. Run 'just setup'}
-      POSTGRES_DB: ${POSTGRES_DB:-bawal_vision}
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-    networks:
-      - bawal-net
-    depends_on:
-      postgres:
-        condition: service_healthy
-
 volumes:
   postgres_data:
-    driver: local
-  grafana_data:
     driver: local
 
 networks:

@@ -65,6 +65,32 @@ function upgradeError(status, message) {
     return json({ error: message }, status);
 }
 
+const rateBuckets = new Map();
+
+function allowRequest(request, env) {
+    const rps = Number(env.RELAY_RATE_LIMIT_RPS ?? 30);
+    const burst = Number(env.RELAY_RATE_LIMIT_BURST ?? 60);
+    if (!(rps > 0)) return true;
+    const ip = clientIp(request) || 'unknown';
+    const now = Date.now();
+    let bucket = rateBuckets.get(ip);
+    if (!bucket) {
+        bucket = { tokens: burst, last: now };
+        rateBuckets.set(ip, bucket);
+    }
+    const elapsed = Math.max(0, (now - bucket.last) / 1000);
+    bucket.tokens = Math.min(burst, bucket.tokens + elapsed * rps);
+    bucket.last = now;
+    if (rateBuckets.size > 8192) {
+        for (const [k, b] of rateBuckets) {
+            if (now - b.last > 60000) rateBuckets.delete(k);
+        }
+    }
+    if (bucket.tokens < 1) return false;
+    bucket.tokens -= 1;
+    return true;
+}
+
 function corsPreflight() {
     return new Response(null, {
         status: 204,
@@ -79,6 +105,9 @@ function corsPreflight() {
 
 export default {
     async fetch(request, env) {
+        if (!allowRequest(request, env)) {
+            return json({ error: 'rate limit exceeded' }, 429);
+        }
         const url = new URL(request.url);
 
         if (request.method === 'OPTIONS') {

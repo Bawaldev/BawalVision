@@ -112,6 +112,50 @@ bool isMockDeviceId(std::string_view id) {
     return id == "MOCK_VIDEO_CAM" || id.rfind("MOCK_", 0) == 0;
 }
 
+bool constantTimeEquals(std::string_view lhs, std::string_view rhs) {
+    if (lhs.size() != rhs.size()) {
+        return false;
+    }
+    unsigned char diff = 0;
+    for (std::size_t i = 0; i < lhs.size(); ++i) {
+        diff |= static_cast<unsigned char>(lhs[i] ^ rhs[i]);
+    }
+    return diff == 0;
+}
+
+std::string normalizeSourceType(std::string raw) {
+    raw = toLowerAscii(trimCopy(std::move(raw)));
+    if (raw == "device_camera" || raw == "phone_camera" || raw == "browser_camera" ||
+        raw == "device_cam") {
+        return "device_camera";
+    }
+    if (raw == "live_camera" || raw == "local_camera") {
+        return "live_camera";
+    }
+    if (raw == "mock_video" || raw == "mock") {
+        return "mock_video";
+    }
+    if (raw == "live_esp32" || raw == "esp32") {
+        return "live_esp32";
+    }
+    return {};
+}
+
+std::string inferSourceType(std::string_view device_id, std::string_view explicit_type) {
+    if (!explicit_type.empty()) {
+        return std::string(explicit_type);
+    }
+    if (isMockDeviceId(device_id)) {
+        return "mock_video";
+    }
+    if (device_id == "PHONE_CAMERA" || device_id == "DEVICE_CAMERA" ||
+        device_id == "LOCAL_CAMERA" || device_id.rfind("PHONE_", 0) == 0 ||
+        device_id.rfind("LOCAL_", 0) == 0) {
+        return "device_camera";
+    }
+    return "live_esp32";
+}
+
 uint64_t nowUnixSeconds() {
     return static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::seconds>(
@@ -280,6 +324,8 @@ std::optional<FrameIngressRequest> parseFrameIngress(const crow::request& req) {
     if (parsed.device_id.empty()) {
         parsed.device_id = "DEFAULT_CAMERA";
     }
+    parsed.source_type = inferSourceType(
+        parsed.device_id, normalizeSourceType(req.get_header_value("X-Stream-Source")));
     if (parsed.width == 0) {
         parsed.width = static_cast<uint16_t>(parseHeaderU32(req, "X-Width"));
     }
@@ -318,7 +364,13 @@ std::optional<FrameIngressRequest> parseFrameIngress(const crow::request& req) {
         parsed.free_heap_psram = parseHeaderU32(req, "X-ESP-Free-Heap-PSRAM");
         parsed.has_free_heap_psram = true;
     }
-    parsed.camera_model = req.get_header_value("X-Camera-Model");
+    parsed.camera_model = trimCopy(req.get_header_value("X-Camera-Model"));
+    if (parsed.camera_model.size() > 64) {
+        parsed.camera_model.resize(64);
+    }
+    if (parsed.camera_model.empty() && parsed.source_type == "device_camera") {
+        parsed.camera_model = "Browser Camera";
+    }
 
     if (!isValidJpeg(parsed.image)) {
         return std::nullopt;
@@ -501,17 +553,19 @@ bool BackendApp::verifyDeviceAuth(const crow::request& req) const noexcept {
         return looksDockerOrLoopbackIp(req.remote_ip_address);
     }
     const std::string dev_token = req.get_header_value("X-Device-Token");
-    if (!dev_token.empty() && dev_token == m_config.device_token) {
+    if (!dev_token.empty() && constantTimeEquals(dev_token, m_config.device_token)) {
         return true;
     }
     const std::string auth = req.get_header_value("Authorization");
-    if (auth.rfind("Bearer ", 0) == 0 && auth.substr(7) == m_config.device_token) {
+    if (auth.rfind("Bearer ", 0) == 0 &&
+        constantTimeEquals(std::string_view(auth).substr(7), m_config.device_token)) {
         return true;
     }
     if (!m_config.admin_token.empty()) {
         const std::string admin_token = req.get_header_value("X-Admin-Token");
-        if ((!admin_token.empty() && admin_token == m_config.admin_token) ||
-            (auth.rfind("Bearer ", 0) == 0 && auth.substr(7) == m_config.admin_token)) {
+        if ((!admin_token.empty() && constantTimeEquals(admin_token, m_config.admin_token)) ||
+            (auth.rfind("Bearer ", 0) == 0 &&
+             constantTimeEquals(std::string_view(auth).substr(7), m_config.admin_token))) {
             return true;
         }
     }
@@ -526,11 +580,12 @@ bool BackendApp::verifyAdminAuth(const crow::request& req) const noexcept {
         return looksDockerOrLoopbackIp(req.remote_ip_address);
     }
     const std::string admin_token = req.get_header_value("X-Admin-Token");
-    if (!admin_token.empty() && admin_token == m_config.admin_token) {
+    if (!admin_token.empty() && constantTimeEquals(admin_token, m_config.admin_token)) {
         return true;
     }
     const std::string auth = req.get_header_value("Authorization");
-    if (auth.rfind("Bearer ", 0) == 0 && auth.substr(7) == m_config.admin_token) {
+    if (auth.rfind("Bearer ", 0) == 0 &&
+        constantTimeEquals(std::string_view(auth).substr(7), m_config.admin_token)) {
         return true;
     }
     return false;
@@ -578,20 +633,11 @@ void BackendApp::configure() {
 }
 
 void BackendApp::registerRoutes() {
-    // TEMPORARY benchmark endpoint: no auth, no database, no JSON parsing.
-    // Hardcoded body only. Remove before merging.
-    CROW_ROUTE(m_app, "/api/v1/bench-raw")([]() {
-        crow::response res(200,
-                           "{\"status\":\"ok\",\"bench\":\"raw\",\"payload\":\"bawalvision\"}");
-        res.set_header("Content-Type", "application/json");
-        return res;
-    });
-
     CROW_ROUTE(m_app, "/api/v1/health")([this]() {
         crow::json::wvalue body;
         body["status"] = "ok";
         body["service"] = "bawal-crow-backend";
-        body["version"] = "1.0.0";
+        body["version"] = "1.1.0";
         body["vision_ready"] = m_state.visionReady();
         body["shm_write_sequence"] = m_producer.writeSequence();
         body["database_connected"] = m_database != nullptr && m_database->ready();
@@ -646,19 +692,25 @@ void BackendApp::registerCameraRoutes() {
             auto frame_bytes =
                 std::make_shared<const std::vector<uint8_t>>(std::move(parsed->image));
             m_state.updateFrame(parsed->device_id, parsed->frame_id, frame_bytes,
-                                parsed->width, parsed->height);
+                                parsed->width, parsed->height, parsed->source_type,
+                                parsed->camera_model);
 
             // Real ESP32-S3 nodes attach temperature, CPU load, and camera
-            // model headers to every frame. Fold them into the telemetry cache
-            // so the UI stays live even between JSON heartbeat POSTs.
-            if (parsed->has_temperature || parsed->has_cpu_load ||
-                parsed->has_free_heap_internal || parsed->has_free_heap_psram ||
-                !parsed->camera_model.empty()) {
+            // model headers to every frame. Browser/phone cameras carry stream
+            // source and camera metadata instead. Fold both into telemetry so
+            // the UI stays live even between JSON heartbeat POSTs.
+            if (parsed->source_type != "mock_video") {
                 TelemetrySample sample;
                 sample.device_id = parsed->device_id;
+                sample.source_type = parsed->source_type;
                 sample.camera_model = parsed->camera_model;
                 sample.ip_address = peer_ip;
                 sample.timestamp = nowUnixSeconds();
+                if (parsed->source_type == "device_camera") {
+                    sample.connection_mode = "browser_camera";
+                } else if (parsed->source_type == "live_camera") {
+                    sample.connection_mode = "browser_relay";
+                }
                 sample.temperature = parsed->temperature;
                 sample.cpu_temperature = parsed->temperature;
                 sample.cpu_load = parsed->cpu_load;
@@ -679,7 +731,7 @@ void BackendApp::registerCameraRoutes() {
 
             crow::json::wvalue body;
             body["status"] = "success";
-            body["source_type"] = "live_esp32";
+            body["source_type"] = parsed->source_type;
             body["telemetry_struct"] = "TelemetryIngressPayload";
             body["device_id"] = parsed->device_id;
             body["frame_id"] = parsed->frame_id;
@@ -695,7 +747,8 @@ void BackendApp::registerCameraRoutes() {
         crow::json::wvalue body;
         body["active"] = camera.active;
         body["device_id"] = camera.device_id;
-        body["source_type"] = "live_esp32";
+        body["source_type"] = camera.source_type;
+        body["camera_model"] = camera.camera_model;
         body["telemetry_struct"] = "TelemetryIngressPayload";
         body["fps"] = camera.fps;
         body["frames_total"] = camera.frames_total;
@@ -719,7 +772,10 @@ void BackendApp::registerCameraRoutes() {
         crow::json::wvalue body;
         body["active"] = camera.active;
         body["device_id"] = camera.device_id;
-        body["source_type"] = is_mock ? "mock_video" : "live_esp32";
+        body["source_type"] = is_mock
+            ? "mock_video"
+            : (camera.source_type.empty() ? "live_esp32" : camera.source_type);
+        body["camera_model"] = camera.camera_model;
         body["is_mock"] = is_mock;
         body["telemetry_struct"] = "TelemetryIngressPayload";
         body["fps"] = camera.fps;
@@ -834,6 +890,26 @@ void BackendApp::registerCameraRoutes() {
         });
 
     CROW_WEBSOCKET_ROUTE(m_app, "/api/v1/camera/ws/stream")
+        .onaccept([this](const crow::request& req,
+                         std::optional<crow::response>& res,
+                         void**) {
+            bool authorized = verifyDeviceAuth(req);
+            if (!authorized) {
+                // Browsers cannot set custom headers on a WebSocket handshake.
+                if (const char* token = req.url_params.get("token"); token != nullptr) {
+                    authorized =
+                        (!m_config.device_token.empty() &&
+                         constantTimeEquals(token, m_config.device_token)) ||
+                        (!m_config.admin_token.empty() &&
+                         constantTimeEquals(token, m_config.admin_token));
+                }
+            }
+            if (!authorized) {
+                res = crow::response(
+                    401, "{\"error\":\"Unauthorized: missing or invalid device token\"}");
+                res->set_header("Content-Type", "application/json");
+            }
+        })
         .onopen([this](crow::websocket::connection& conn) {
             std::lock_guard<std::mutex> lock(m_ws_mutex);
             m_ws_clients.insert(&conn);
@@ -876,13 +952,19 @@ void BackendApp::registerTelemetryRoutes() {
         const bool telemetry_fresh = telemetry.valid && telemetry.age_ms <= 30'000ULL;
         const bool live_camera = camera.active && !mock_camera;
         const bool connected = telemetry_fresh || live_camera;
+        const std::string active_source =
+            (camera.active && !camera.source_type.empty() &&
+             camera.source_type != "live_esp32")
+                ? camera.source_type
+                : (telemetry.source_type.empty() ? "live_esp32"
+                                                  : telemetry.source_type);
 
         crow::json::wvalue body;
         body["timestamp"] = nowUnixSeconds();
         body["vision_ready"] = m_state.visionReady();
         body["shm_write_sequence"] = m_producer.writeSequence();
 
-        if (!connected && mock_camera) {
+        if (mock_camera) {
             // Mock video simulation: serve MockTelemetryPayload so the UI can
             // label the source clearly instead of faking hardware data.
             float sim_temperature = 37.2f;
@@ -915,60 +997,95 @@ void BackendApp::registerTelemetryRoutes() {
             body["frame_id"] = camera.frame_id;
             body["message"] = "Mock video simulation telemetry active";
         } else if (connected) {
+            // live_camera is the ESP stream re-pushed by the browser; keep
+            // exposing hardware telemetry for it when ESP heartbeats exist.
+            const bool is_esp = active_source == "live_esp32" || active_source == "live_camera";
             body["device_id"] = !telemetry.device_id.empty() ? telemetry.device_id
                                                              : camera.device_id;
-            body["source_type"] = "live_esp32";
-            body["telemetry_struct"] = "TelemetryIngressPayload";
+            body["source_type"] = active_source;
+            body["telemetry_struct"] =
+                is_esp ? "TelemetryIngressPayload" : "CameraIngressTelemetry";
             body["firmware_version"] = telemetry.firmware_version.empty()
-                ? "1.0.0"
+                ? (is_esp ? "1.0.0" : "browser")
                 : telemetry.firmware_version;
             body["ip_address"] = telemetry.ip_address;
             body["connection_mode"] = telemetry.connection_mode.empty()
-                ? "wifi_lan"
+                ? (is_esp ? "wifi_lan"
+                          : (active_source == "device_camera" ? "browser_camera"
+                                                              : "browser_relay"))
                 : telemetry.connection_mode;
-            body["camera_model"] = telemetry.camera_model.empty()
-                ? "OV5640"
-                : telemetry.camera_model;
+            body["camera_model"] = !telemetry.camera_model.empty()
+                ? telemetry.camera_model
+                : (!camera.camera_model.empty()
+                       ? camera.camera_model
+                       : (is_esp ? "OV5640"
+                                 : (active_source == "device_camera" ? "Browser Camera"
+                                                                     : "Relay Camera")));
             body["is_connected"] = true;
+            body["fps"] = camera.fps;
+            body["frames_total"] = camera.frames_total;
+            body["frame_id"] = camera.frame_id;
+            body["width"] = camera.width;
+            body["height"] = camera.height;
+            body["hardware_telemetry_available"] = is_esp;
 
-            body["temperature"] = telemetry.has_temperature
-                ? crow::json::wvalue(telemetry.temperature)
-                : crow::json::wvalue(nullptr);
-            body["cpu_temperature"] = telemetry.has_cpu_temperature
-                ? crow::json::wvalue(telemetry.cpu_temperature)
-                : crow::json::wvalue(nullptr);
-            if (telemetry.has_cpu_load) {
-                const uint8_t core0 = telemetry.cpu_core0_load >= 0
-                    ? static_cast<uint8_t>(telemetry.cpu_core0_load)
-                    : telemetry.cpu_load;
-                const uint8_t core1 = telemetry.cpu_core1_load >= 0
-                    ? static_cast<uint8_t>(telemetry.cpu_core1_load)
-                    : telemetry.cpu_load;
-                body["cpu_load"] = static_cast<uint32_t>(telemetry.cpu_load);
-                body["cpu_core0_load"] = static_cast<uint32_t>(core0);
-                body["cpu_core1_load"] = static_cast<uint32_t>(core1);
+            if (is_esp) {
+                body["temperature"] = telemetry.has_temperature
+                    ? crow::json::wvalue(telemetry.temperature)
+                    : crow::json::wvalue(nullptr);
+                body["cpu_temperature"] = telemetry.has_cpu_temperature
+                    ? crow::json::wvalue(telemetry.cpu_temperature)
+                    : crow::json::wvalue(nullptr);
+                if (telemetry.has_cpu_load) {
+                    const uint8_t core0 = telemetry.cpu_core0_load >= 0
+                        ? static_cast<uint8_t>(telemetry.cpu_core0_load)
+                        : telemetry.cpu_load;
+                    const uint8_t core1 = telemetry.cpu_core1_load >= 0
+                        ? static_cast<uint8_t>(telemetry.cpu_core1_load)
+                        : telemetry.cpu_load;
+                    body["cpu_load"] = static_cast<uint32_t>(telemetry.cpu_load);
+                    body["cpu_core0_load"] = static_cast<uint32_t>(core0);
+                    body["cpu_core1_load"] = static_cast<uint32_t>(core1);
+                } else {
+                    body["cpu_load"] = nullptr;
+                }
+                if (telemetry.has_heap_free) {
+                    body["heap_free"] = telemetry.heap_free;
+                    body["free_heap"] = telemetry.heap_free;
+                }
+                if (telemetry.has_free_heap_internal) {
+                    body["free_heap_internal"] = telemetry.free_heap_internal;
+                }
+                if (telemetry.has_free_heap_psram) {
+                    body["free_heap_psram"] = telemetry.free_heap_psram;
+                }
+                if (telemetry.has_rssi) {
+                    body["rssi"] = static_cast<int32_t>(telemetry.rssi);
+                }
             } else {
+                // Browser/phone/local cameras have no MCU sensors: never
+                // surface a stale ESP32 temperature from a previous source.
+                body["temperature"] = nullptr;
+                body["cpu_temperature"] = nullptr;
                 body["cpu_load"] = nullptr;
-            }
-            if (telemetry.has_heap_free) {
-                body["heap_free"] = telemetry.heap_free;
-                body["free_heap"] = telemetry.heap_free;
-            }
-            if (telemetry.has_free_heap_internal) {
-                body["free_heap_internal"] = telemetry.free_heap_internal;
-            }
-            if (telemetry.has_free_heap_psram) {
-                body["free_heap_psram"] = telemetry.free_heap_psram;
-            }
-            if (telemetry.has_rssi) {
-                body["rssi"] = static_cast<int32_t>(telemetry.rssi);
+                body["cpu_core0_load"] = nullptr;
+                body["cpu_core1_load"] = nullptr;
+                body["heap_free"] = nullptr;
+                body["free_heap"] = nullptr;
+                body["free_heap_internal"] = nullptr;
+                body["free_heap_psram"] = nullptr;
+                body["rssi"] = nullptr;
             }
             if (inspection.valid) {
                 crow::json::wvalue optical;
                 writeOpticalJson(optical, inspection.optical);
                 body["scene_optical"] = std::move(optical);
             }
-            body["message"] = "Live ESP32-S3 hardware telemetry";
+            body["message"] = is_esp
+                ? "Live ESP32-S3 hardware telemetry"
+                : (active_source == "device_camera"
+                       ? "Live browser/phone camera telemetry"
+                       : "Live camera stream telemetry");
         } else {
             body["device_id"] = "DISCONNECTED";
             body["source_type"] = "live_esp32";
@@ -1028,6 +1145,11 @@ void BackendApp::registerTelemetryRoutes() {
                 sample.device_id = req.get_header_value("X-Device-ID");
             }
             sample.device_id = sanitizeDeviceId(std::move(sample.device_id));
+            read_string("source_type", sample.source_type);
+            sample.source_type = normalizeSourceType(std::move(sample.source_type));
+            if (sample.source_type.empty()) {
+                sample.source_type = inferSourceType(sample.device_id, {});
+            }
             read_string("firmware_version", sample.firmware_version);
             read_string("camera_model", sample.camera_model);
             read_string("connection_mode", sample.connection_mode);
@@ -1077,11 +1199,14 @@ void BackendApp::registerTelemetryRoutes() {
 
             crow::json::wvalue body;
             body["status"] = "success";
-            body["source_type"] = "live_esp32";
+            body["source_type"] = sample.source_type.empty() ? "live_esp32"
+                                                             : sample.source_type;
             body["telemetry_struct"] = "TelemetryIngressPayload";
             body["device_id"] = sample.device_id.empty() ? "DEFAULT_CAMERA"
                                                          : sample.device_id;
-            body["message"] = "Live ESP32-S3 hardware telemetry heartbeat recorded";
+            body["message"] = sample.source_type == "device_camera"
+                ? "Browser/phone camera telemetry heartbeat recorded"
+                : "Live ESP32-S3 hardware telemetry heartbeat recorded";
             return crow::response(body);
         });
 
@@ -1108,7 +1233,7 @@ void BackendApp::registerInspectionRoutes() {
 
         crow::json::wvalue body;
         body["device_id"] = !inspection.device_id.empty() ? inspection.device_id : camera.device_id;
-        body["source_type"] = "live_esp32";
+        body["source_type"] = camera.source_type.empty() ? "live_esp32" : camera.source_type;
         body["inspection_struct"] = "InspectionRecord";
         body["telemetry_struct"] = "TelemetryIngressPayload";
         body["frame_id"] = inspection.valid ? inspection.frame_id : camera.frame_id;
@@ -2338,6 +2463,16 @@ void BackendApp::registerDeviceRoutes() {
                     "backend host; connect the ESP32-S3 or use the browser Web Serial flow.";
                 return crow::response(400, body);
             }
+            const std::vector<UsbPortInfo> present_ports = scanUsbSerialPorts();
+            const bool port_present = std::any_of(
+                present_ports.begin(), present_ports.end(),
+                [&port](const UsbPortInfo& candidate) { return candidate.port == port; });
+            if (!port_present) {
+                body["success"] = false;
+                body["message"] = "USB serial port " + port +
+                                  " is not present on the backend host";
+                return crow::response(404, body);
+            }
             if (ssid.empty()) {
                 body["success"] = false;
                 body["message"] = "Target Wi-Fi SSID is required for provisioning.";
@@ -2456,6 +2591,9 @@ void BackendApp::registerLambdaRoutes() {
     });
 
     auto inspect = [this](const crow::request& req) {
+        if (!verifyDeviceAuth(req) && !verifyAdminAuth(req)) {
+            return jsonError(401, "Unauthorized: device or admin token required");
+        }
         if (m_lambda_handler == nullptr) {
             return jsonError(503, "Lambda inspection handler is not attached");
         }
@@ -2477,6 +2615,9 @@ void BackendApp::registerLambdaRoutes() {
 
     CROW_ROUTE(m_app, "/api/v1/lambda/report")
         .methods(crow::HTTPMethod::Post)([this](const crow::request& req) {
+            if (!verifyDeviceAuth(req) && !verifyAdminAuth(req)) {
+                return jsonError(401, "Unauthorized: device or admin token required");
+            }
             if (m_lambda_handler == nullptr) {
                 return jsonError(503, "Lambda inspection handler is not attached");
             }

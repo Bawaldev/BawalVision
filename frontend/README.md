@@ -56,7 +56,6 @@ flowchart LR
 ### 1. Overview Dashboard (`/`)
 * **Live KPI Counters**: Real-time pass/review/reject tray counters, hourly throughput, and mean freshness score.
 * **Telemetry Gauges**: ESP32-S3 SoC temperature, dual-core CPU load, ingestion FPS, and model execution time.
-* **Direct Grafana Portal Link**: Seamless single-click access to the full fleet analytics dashboard (`:3002`).
 
 ### 2. Live Inspection & Vision Stream (`/live`)
 * **Real-time Detection Canvas**: 30+ FPS annotated camera feed displaying normalized bounding boxes, food class badges, confidence scores, and spoilage indicators.

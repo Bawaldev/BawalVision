@@ -58,6 +58,7 @@ ALTER TABLE inspections DROP COLUMN IF EXISTS user_id;
 DROP TABLE IF EXISTS users CASCADE;
 
 CREATE INDEX IF NOT EXISTS idx_inspections_device_created ON inspections(device_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_inspections_created_at ON inspections(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_inspections_spoilage_true ON inspections(created_at DESC) WHERE is_spoiled = TRUE;
 CREATE INDEX IF NOT EXISTS idx_inspections_firmware ON inspections(firmware_version);
 

@@ -5,7 +5,6 @@
 
 [![Docker Compose](https://img.shields.io/badge/Docker%20Compose-v2-2496ED?logo=docker)](docker-compose.yml)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20Alpine-4169E1?logo=postgresql)](postgres/)
-[![Grafana](https://img.shields.io/badge/Grafana-OSS-F46800?logo=grafana)](grafana/)
 [![AWS Lambda](https://img.shields.io/badge/AWS-Lambda%20C%2B%2B%20Runtime-FF9900?logo=awslambda)](Dockerfile.lambda)
 
 ---
@@ -30,7 +29,6 @@ flowchart TD
         ESP1["ESP32-S3 Nodes"] -->|"HTTP / UDP"| HostBackend["Host bawal_backend (:8080)<br/>(Full Access to Host Wi-Fi & USB serial)"]
         HostBackend -->|"Host Port 5433"| ComposePG[("bawal_postgres<br/>(Docker Port 5432)")]
         ComposeFront["bawal_frontend (:3001)"] -->|"Reverse Proxy"| HostBackend
-        ComposeGraf["bawal_grafana (:3002)"] -->|"SQL Queries"| ComposePG
     end
 
     subgraph ContainerDeployment ["Model 2: Full Docker Stack (Native Linux Engine)"]
@@ -53,8 +51,7 @@ flowchart TD
 | **`bawal_backend`** | `8080/tcp` | **`8080/tcp`** | Crow REST API, WebSocket streams, and JPEG frame ingress. |
 | **`bawal_backend`** | `8765/udp` | **`8765/udp`** | UDP Auto-discovery responder (`BAWAL_DISCOVER_V1`). |
 | **`bawal_frontend`** | `3000/tcp` | **`3001/tcp`** | SvelteKit 5 Web HMI dashboard and operator portal. |
-| **`bawal_grafana`** | `3000/tcp` | **`3002/tcp`** | Provisioned Grafana analytics (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env`). |
-| **`bawal_postgres`** | `5432/tcp` | **`5433/tcp`** | PostgreSQL 16 audit trail and telemetry storage. |
+| **`bawal_postgres`** | `5432/tcp` | **`127.0.0.1:5433/tcp`** | PostgreSQL 16 audit trail and telemetry storage (host loopback only). |
 
 > **Host Port Note**: PostgreSQL publishes on host port **`5433`** (`5433:5432`) to avoid port collisions with host-installed PostgreSQL instances. Within the Docker bridge network (`bawal-net`), containers address Postgres directly via `postgres:5432`.
 
@@ -114,7 +111,7 @@ curl -XPOST "http://localhost:8080/api/v1/reports/pdf" \
 All stack operations are orchestrated through `just`:
 
 ```bash
-# Start PostgreSQL, Frontend, and Grafana in Docker (recommended development stack)
+# Start PostgreSQL and Frontend in Docker (recommended development stack)
 just compose-up
 
 # Start the C++ backend on the host against the Docker stack (enables USB/Wi-Fi scan)

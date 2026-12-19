@@ -705,6 +705,14 @@ LambdaInspectionResponse VisionLambdaHandler::handleEvent(
                         batch_id = route.path.substr(start_id, end_id - start_id);
                     }
                 }
+                if (batch_id.empty() || batch_id.size() > 128 ||
+                    batch_id.find("..") != std::string::npos ||
+                    std::any_of(batch_id.begin(), batch_id.end(), [](char c) {
+                        return !(std::isalnum(static_cast<unsigned char>(c)) != 0 ||
+                                 c == '-' || c == '_');
+                    })) {
+                    return errorResponse(400, "Invalid batch identifier", start);
+                }
                 const std::filesystem::path pdf_file =
                     std::filesystem::path("/tmp/bawal_batches") / batch_id / "master_report.pdf";
                 if (std::filesystem::is_regular_file(pdf_file)) {

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BawalVision ESP32-S3 Web Flasher</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+        max-width: 720px;
+        margin: 3rem auto;
+        padding: 0 1.25rem;
+        line-height: 1.5;
+        color: #1f2937;
+      }
+      h1 { font-size: 1.5rem; }
+      code { background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 4px; }
+      .note { color: #4b5563; font-size: 0.92rem; }
+      esp-web-install-button { display: inline-block; margin: 1rem 0; }
+    </style>
+  </head>
+  <body>
+    <h1>BawalVision ESP32-S3 Firmware</h1>
+    <p class="note">
+      Plug the ESP32-S3 into USB, open this page in Chrome or Edge, and click
+      Install. The flasher writes bootloader, partition table, and firmware at
+      their flash offsets. After flashing, configure Wi-Fi from the dashboard
+      Settings tab (Web Serial) or serial monitor.
+    </p>
+    <script
+      type="module"
+      src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"
+    ></script>
+    <esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+    <p class="note">
+      Browser test checklist: install completes without errors, serial log shows
+      <code>All system static tasks started successfully.</code>, then the node
+      appears in the dashboard Telemetry tab.
+    </p>
+  </body>
+</html>

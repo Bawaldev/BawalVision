@@ -93,6 +93,17 @@ export async function fetchLatestTelemetry(baseUrl = resolveApiBase()): Promise<
                 : (data.cpu_temperature != null && data.cpu_load != null);
             return {
                 device_id: data.device_id || '',
+                source_type: data.source_type ? String(data.source_type) : undefined,
+                telemetry_struct: data.telemetry_struct ? String(data.telemetry_struct) : undefined,
+                connection_mode: data.connection_mode ? String(data.connection_mode) : undefined,
+                camera_model: data.camera_model ? String(data.camera_model) : null,
+                fps: data.fps != null ? Number(data.fps) : undefined,
+                frames_total: data.frames_total != null ? Number(data.frames_total) : undefined,
+                width: data.width != null ? Number(data.width) : undefined,
+                height: data.height != null ? Number(data.height) : undefined,
+                hardware_telemetry_available: data.hardware_telemetry_available != null
+                    ? Boolean(data.hardware_telemetry_available)
+                    : undefined,
                 firmware_version: data.firmware_version || '1.0.0',
                 device_core: data.device_core || 2,
                 cpu_temperature: isConnected && data.cpu_temperature != null ? Number(data.cpu_temperature) : null,

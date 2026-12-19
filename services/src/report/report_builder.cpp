@@ -126,7 +126,7 @@ std::string buildBatchMarkdown(
 
     if (summary.grafana.available) {
         const vision::image::GrafanaAnalytics& grafana = summary.grafana;
-        md << "## Grafana Fleet Analytics\n\n";
+        md << "## Fleet Analytics\n\n";
         md << "| Metric | Value |\n";
         md << "| --- | --- |\n";
         md << "| Total Inspections | " << grafana.total_inspections << " |\n";
@@ -152,7 +152,7 @@ std::string buildBatchMarkdown(
             md << "\n";
         }
     } else {
-        md << "## Grafana Fleet Analytics\n\n";
+        md << "## Fleet Analytics\n\n";
         md << "> PostgreSQL datasource unreachable at report time. The fleet "
               "analytics section is omitted; this batch PDF was still generated "
               "from the in-memory inspection results.\n\n";

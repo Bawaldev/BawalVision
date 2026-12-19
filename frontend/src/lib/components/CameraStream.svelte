@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, onDestroy, tick, untrack } from 'svelte';
-    import { env as publicEnv } from '$env/dynamic/public';
+    import { PUBLIC_CAMERA_RELAY_URL, PUBLIC_CAMERA_RELAY_DEVICE } from '$app/env/public';
     import { resolveApiBase, setConfiguredApiBase } from '../backendConfig';
     import { getRelayViewKey, promptRelayViewKey } from '../relayConfig';
     import type { FoodDetection, SceneOpticalMetrics } from '../types';
@@ -364,8 +364,8 @@
     let relayFrameWatchdog: ReturnType<typeof setTimeout> | null = null;
     let relayKeyPrompted = false;
 
-    const relayBaseUrl = (publicEnv.PUBLIC_CAMERA_RELAY_URL || '').trim();
-    const relayDeviceId = (publicEnv.PUBLIC_CAMERA_RELAY_DEVICE || 'default').trim() || 'default';
+    const relayBaseUrl = (PUBLIC_CAMERA_RELAY_URL || '').trim();
+    const relayDeviceId = (PUBLIC_CAMERA_RELAY_DEVICE || 'default').trim() || 'default';
     const relayConfigured = relayBaseUrl.length > 0;
 
     function relayWatchUrl(): string {
@@ -550,7 +550,8 @@
         const wsOrigin = base.startsWith('http')
             ? base.replace(/^http/i, 'ws')
             : (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + base;
-        const targetWsUrl = `${wsOrigin}/camera/ws/stream`;
+        const devToken = typeof localStorage !== 'undefined' ? localStorage.getItem('bawal_device_token') || '' : '';
+        const targetWsUrl = `${wsOrigin}/camera/ws/stream${devToken ? `?token=${encodeURIComponent(devToken)}` : ''}`;
 
         try {
             const socket = new WebSocket(targetWsUrl);
@@ -919,6 +920,11 @@
                 const effectiveDeviceId = sourceMode === 'device_cam'
                     ? 'PHONE_CAMERA'
                     : ((deviceId && deviceId !== 'NO_ESP32_NODE' && deviceId !== 'DISCONNECTED') ? deviceId : 'ESP32S3_441BF6C95678');
+                const cameraTrack = sourceMode === 'device_cam'
+                    ? deviceCamStream?.getVideoTracks?.()[0]
+                    : null;
+                const cameraModel = cameraTrack?.label
+                    || (sourceMode === 'device_cam' ? 'Browser Camera' : 'ESP32-S3 Camera');
 
                 fetch(apiEndpoint('/api/v1/camera/frame'), {
                     method: 'POST',
@@ -926,7 +932,10 @@
                         'Content-Type': 'image/jpeg',
                         'X-Device-ID': effectiveDeviceId,
                         'X-Stream-Source': sourceMode === 'device_cam' ? 'DEVICE_CAMERA' : 'LIVE_CAMERA',
+                        'X-Camera-Model': cameraModel,
                         'X-Frame-ID': String(currentSeq),
+                        'X-Width': '640',
+                        'X-Height': '480',
                         'X-Inference-Target': 'YOLO_OPENCV4',
                         'X-Return-Annotated': sourceMode === 'device_cam' ? '1' : '0'
                     },

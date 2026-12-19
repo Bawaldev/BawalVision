@@ -65,6 +65,8 @@ static_assert(sizeof(SceneOpticalSoA) == 64, "SceneOpticalSoA must be exactly 64
 struct CameraView {
     bool active{false};
     std::string device_id;
+    std::string source_type{"live_esp32"};
+    std::string camera_model;
     double fps{0.0};
     uint64_t frames_total{0};
     uint64_t last_frame_age_ms{0};
@@ -113,6 +115,7 @@ struct InspectionHistoryEntry {
 struct TelemetryView {
     bool valid{false};
     std::string device_id;
+    std::string source_type{"live_esp32"};
     std::string firmware_version;
     std::string camera_model;
     std::string connection_mode;
@@ -144,6 +147,7 @@ struct TelemetryView {
  */
 struct TelemetrySample {
     std::string device_id;
+    std::string source_type;
     std::string firmware_version;
     std::string camera_model;
     std::string connection_mode;
@@ -180,7 +184,9 @@ public:
                      uint32_t frame_id,
                      std::shared_ptr<const std::vector<uint8_t>> jpeg,
                      uint16_t width = 0,
-                     uint16_t height = 0);
+                     uint16_t height = 0,
+                     std::string_view source_type = {},
+                     std::string_view camera_model = {});
 
     void updateInspection(std::string_view device_id,
                           uint32_t frame_id,
@@ -249,6 +255,8 @@ private:
     mutable std::mutex m_mutex;
 
     std::string m_device_id;
+    std::string m_source_type{"live_esp32"};
+    std::string m_camera_model;
     // Frames are shared, not copied: writers swap the pointer, readers copy
     // outside the lock so ingest never blocks on a ~100 KB memcpy.
     std::shared_ptr<const std::vector<uint8_t>> m_latest_jpeg;
@@ -265,6 +273,8 @@ private:
 
     // Live stream metrics exclude browser-supplied MOCK_* video frames.
     std::string m_live_device_id;
+    std::string m_live_source_type{"live_esp32"};
+    std::string m_live_camera_model;
     uint64_t m_live_frames_total{0};
     std::chrono::steady_clock::time_point m_live_last_frame_time{};
     uint32_t m_live_last_frame_id{0};
@@ -285,6 +295,7 @@ private:
 
     uint64_t m_telemetry_received_ns{0};
     std::string m_telemetry_device_id;
+    std::string m_telemetry_source_type{"live_esp32"};
     std::string m_telemetry_firmware;
     std::string m_telemetry_camera_model;
     std::string m_telemetry_connection_mode;

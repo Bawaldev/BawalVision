@@ -19,6 +19,21 @@ bool isMockDeviceId(std::string_view device_id) {
     return device_id == "MOCK_VIDEO_CAM" || device_id.rfind("MOCK_", 0) == 0;
 }
 
+std::string inferSourceType(std::string_view device_id, std::string_view explicit_type) {
+    if (!explicit_type.empty()) {
+        return std::string(explicit_type);
+    }
+    if (isMockDeviceId(device_id)) {
+        return "mock_video";
+    }
+    if (device_id == "PHONE_CAMERA" || device_id == "DEVICE_CAMERA" ||
+        device_id == "LOCAL_CAMERA" || device_id.rfind("PHONE_", 0) == 0 ||
+        device_id.rfind("LOCAL_", 0) == 0) {
+        return "device_camera";
+    }
+    return "live_esp32";
+}
+
 } // namespace
 
 namespace bawal::backend {
@@ -31,17 +46,24 @@ uint64_t BackendState::nowNs() noexcept {
 
 void BackendState::updateFrame(std::string_view device_id, uint32_t frame_id,
                                std::shared_ptr<const std::vector<uint8_t>> jpeg,
-                               uint16_t width, uint16_t height) {
+                               uint16_t width, uint16_t height,
+                               std::string_view source_type,
+                               std::string_view camera_model) {
     if (!jpeg || !isValidJpeg(*jpeg)) {
         return;
     }
 
     const auto now = std::chrono::steady_clock::now();
+    const std::string resolved_type = inferSourceType(device_id, source_type);
 
     std::lock_guard<std::mutex> lock(m_mutex);
 
     if (!device_id.empty()) {
         m_device_id.assign(device_id);
+    }
+    m_source_type = resolved_type;
+    if (!camera_model.empty()) {
+        m_camera_model.assign(camera_model);
     }
 
     // Average over a 1 s window: instantaneous 1/delta spikes when the pull
@@ -69,10 +91,14 @@ void BackendState::updateFrame(std::string_view device_id, uint32_t frame_id,
 
     m_latest_jpeg = std::move(jpeg);
 
-    if (isMockDeviceId(device_id)) {
+    if (resolved_type == "mock_video" || isMockDeviceId(device_id)) {
         return;
     }
 
+    m_live_source_type = resolved_type;
+    if (!camera_model.empty()) {
+        m_live_camera_model.assign(camera_model);
+    }
     m_live_device_id.assign(device_id);
     ++m_live_fps_window_frames;
     if (m_live_fps_window_start.time_since_epoch().count() == 0) {
@@ -141,6 +167,9 @@ void BackendState::updateTelemetry(const TelemetrySample& sample) {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (!sample.device_id.empty()) {
         m_telemetry_device_id = sample.device_id;
+    }
+    if (!sample.source_type.empty()) {
+        m_telemetry_source_type = sample.source_type;
     }
     if (!sample.firmware_version.empty()) {
         m_telemetry_firmware = sample.firmware_version;
@@ -212,10 +241,14 @@ void BackendState::disconnectDevice(std::string_view device_id) {
         m_fps_window_start = {};
         m_fps_window_frames = 0;
         m_device_id.clear();
+        m_source_type = "live_esp32";
+        m_camera_model.clear();
     }
     if (all || device_id == m_live_device_id) {
         m_live_last_frame_time = {};
         m_live_device_id.clear();
+        m_live_source_type = "live_esp32";
+        m_live_camera_model.clear();
         m_live_fps = 0.0;
         m_live_fps_window_start = {};
         m_live_fps_window_frames = 0;
@@ -223,6 +256,7 @@ void BackendState::disconnectDevice(std::string_view device_id) {
     if (all || device_id == m_telemetry_device_id) {
         m_telemetry_received_ns = 0;
         m_telemetry_device_id.clear();
+        m_telemetry_source_type = "live_esp32";
         m_telemetry_firmware.clear();
         m_telemetry_camera_model.clear();
         m_telemetry_connection_mode.clear();
@@ -277,6 +311,8 @@ TelemetryView BackendState::telemetry() const {
     TelemetryView view;
     view.valid = m_telemetry_received_ns != 0;
     view.device_id = m_telemetry_device_id;
+    view.source_type = m_telemetry_source_type.empty() ? "live_esp32"
+                                                       : m_telemetry_source_type;
     view.firmware_version = m_telemetry_firmware;
     view.camera_model = m_telemetry_camera_model;
     view.connection_mode = m_telemetry_connection_mode;
@@ -310,6 +346,8 @@ CameraView BackendState::camera() const {
     std::lock_guard<std::mutex> lock(m_mutex);
     CameraView view;
     view.device_id = m_device_id;
+    view.source_type = m_source_type.empty() ? "live_esp32" : m_source_type;
+    view.camera_model = m_camera_model;
     view.frames_total = m_frames_total;
     view.frame_id = m_last_frame_id;
     view.width = m_width;
@@ -330,6 +368,8 @@ CameraView BackendState::liveCamera() const {
     std::lock_guard<std::mutex> lock(m_mutex);
     CameraView view;
     view.device_id = m_live_device_id;
+    view.source_type = m_live_source_type.empty() ? "live_esp32" : m_live_source_type;
+    view.camera_model = m_live_camera_model;
     view.frames_total = m_live_frames_total;
     view.frame_id = m_live_last_frame_id;
     view.width = m_live_width;

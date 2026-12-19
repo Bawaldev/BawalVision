@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 project(bawal_vision_service
-    VERSION 1.0.0
+    VERSION 1.1.0
     DESCRIPTION "Vision processing service for MBG inspection with Real-ESRGAN NCNN"
     LANGUAGES CXX
 )
