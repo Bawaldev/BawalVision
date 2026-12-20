@@ -11,7 +11,7 @@ source of truth — README tables can lag behind).
   OpenMP). Primary entry `services/src/backend/main_backend.cpp` → binary
   `services/build/bin/bawal_backend`. Legacy standalone viewer remains at
   `services/src/main.cpp` → `services/build/bin/vision_service`. API docs/curl
-  suite in `deploy/test_api.sh`.
+  suite in `deploy/test_api.sh` and `docs/api/`.
 - `frontend/` — SvelteKit 5 + Vite, `frontend/src/routes`. Typecheck = `svelte-check`,
   **no test suite**.
 - `ml/` — Python training/quantization pipeline, runs in root `.venv`.
@@ -43,7 +43,7 @@ source of truth — README tables can lag behind).
   `just test-relay-cf` / `just tail-relay-cf` — `wrangler`, local secrets in
   `relay-cloudflare/.dev.vars`, production secrets via `wrangler secret put`.
 - ML: `just setup-ml` (installs CUDA torch from `--extra-index-url`, heavy), then
-  `just pipeline-ai1` end-to-end.
+  `just pipeline-ai1` end-to-end; see `ml/README.md`.
 - Stack: `just compose-up [service]` / `just compose-build` / `just compose-logs`.
 
 ## Verify before a PR (mirrors CI)
@@ -165,4 +165,5 @@ Commits follow Conventional Commits with scope: `feat(vision):`, `fix(backend):`
 
 - Log agentic/automated changes for competition disclosure, keep secrets out of reports/commits, route temp files to `.cache_trash/`.
 - `.github/CONTRIBUTING.md` — commit conventions, portability rule, local checks.
-- `README.md` — concise layout, quick start, API summary.
+- `README.md` — layout, quick start, API summary and documentation links.
+- `docs/api/` — endpoint request/response payload reference.

@@ -42,6 +42,17 @@ just compose-up postgres frontend
 just compose-build
 ```
 
+## Documentation
+
+- [`services/README.md`](services/README.md) — C++ backend/vision engine
+- [`edge/README.md`](edge/README.md) — ESP32-S3 firmware, pinout, flashing
+- [`frontend/README.md`](frontend/README.md) — SvelteKit dashboard
+- [`deploy/README.md`](deploy/README.md) — Docker Compose and Lambda deployment
+- [`ml/README.md`](ml/README.md) — training and quantization pipeline
+- [`relay/README.md`](relay/README.md) and [`relay-cloudflare/README.md`](relay-cloudflare/README.md) — camera relays
+- [`hardware/README.md`](hardware/README.md) — board layout, schematic, BOM
+- [`docs/api/`](docs/api/README.md) — API payload reference
+
 ## Configuration
 
 Copy `.env.example` to `.env` and set at least:
