@@ -5,9 +5,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fcntl.h>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unistd.h>
 
 namespace bawal::detail {
 
@@ -35,6 +37,26 @@ inline bool isSafeCgroupPath(std::string_view path) {
     return true;
 }
 
+inline int readCpuMaxAt(int root_fd, std::string_view relative) {
+    if (!isSafeCgroupPath(relative)) return 0;
+    const std::string rel = relative == "/"
+        ? std::string("cpu.max")
+        : std::string(relative.substr(1)) + "/cpu.max";
+    const int fd = ::openat(root_fd, rel.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) return 0;
+    char buffer[64] = {0};
+    const ssize_t n = ::read(fd, buffer, sizeof(buffer) - 1);
+    ::close(fd);
+    if (n <= 0) return 0;
+    char quota[32] = {0};
+    long long period = 0;
+    if (std::sscanf(buffer, "%31s %lld", quota, &period) != 2) return 0;
+    if (std::strcmp(quota, "max") == 0 || period <= 0) return 0;
+    const long long q = std::atoll(quota);
+    if (q <= 0) return 0;
+    return static_cast<int>((q + period - 1) / period);
+}
+
 inline int cgroupV2QuotaCores() {
     std::string relative = "/";
     if (std::FILE* f = std::fopen("/proc/self/cgroup", "r")) {
@@ -51,32 +73,23 @@ inline int cgroupV2QuotaCores() {
         }
         std::fclose(f);
     }
-    if (!isSafeCgroupPath(relative)) {
-        relative = "/";
-    }
 
-    for (std::string path = relative;;) {
-        const std::string file =
-            "/sys/fs/cgroup" + (path == "/" ? std::string{} : path) + "/cpu.max";
-        if (std::FILE* f = std::fopen(file.c_str(), "r")) {
-            char quota[32] = {0};
-            long long period = 0;
-            const bool parsed = std::fscanf(f, "%31s %lld", quota, &period) == 2;
-            std::fclose(f);
-            if (parsed && period > 0 && std::strcmp(quota, "max") != 0) {
-                const long long q = std::atoll(quota);
-                if (q > 0) {
-                    return static_cast<int>((q + period - 1) / period);
-                }
-            }
-        }
-        if (path == "/") {
+    const int root_fd = ::open("/sys/fs/cgroup", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (root_fd < 0) return 0;
+    int result = 0;
+    std::string path = isSafeCgroupPath(relative) ? relative : std::string("/");
+    for (;;) {
+        const int cores = readCpuMaxAt(root_fd, path);
+        if (cores > 0) {
+            result = cores;
             break;
         }
+        if (path == "/") break;
         const auto slash = path.find_last_of('/');
         path = (slash == std::string::npos || slash == 0) ? "/" : path.substr(0, slash);
     }
-    return 0;
+    ::close(root_fd);
+    return result;
 }
 
 /** @brief cgroup v1 quota as whole CPUs (0 = none); -1 quota means unlimited. */
