@@ -6,7 +6,7 @@
 namespace bawal::ipc {
 
 bool ShmFrameConsumer::init() {
-    m_shm_fd = shm_open(SHM_NAME, O_RDONLY, 0666);
+    m_shm_fd = shm_open(SHM_NAME, O_RDONLY, 0600);
     if (m_shm_fd < 0) {
         std::cerr << "[SHM] shm_open failed: " << strerror(errno) << std::endl;
         return false;
@@ -38,9 +38,8 @@ bool ShmFrameConsumer::init() {
         std::cerr << "[SHM] Failed to bind UDS notify socket: " << strerror(errno) << std::endl;
         return false;
     }
-    // Backend and vision may run as different users; allow the Go producer to
-    // connect to the notify socket regardless of umask.
-    chmod(SOCK_NOTIFY_PATH, 0666);
+    // Same-user processes only: keep the notify socket private.
+    chmod(SOCK_NOTIFY_PATH, 0600);
 
     // A bounded accept/read makes waitForNextFrame() pollable. Without this,
     // shutdown would have to close a socket owned by another thread while the

@@ -69,7 +69,7 @@ std::string detectHostLanIp() {
     // strand the ESP32 on UDP discovery until it re-finds the backend).
     for (const char* key : {"HOST_LAN_IP", "BACKEND_IP"}) {
         const char* value = std::getenv(key);
-        if (value == nullptr || *value == '\0' || looksDockerOrLoopbackIp(value)) {
+        if (value == nullptr || *value == '\0') {
             continue;
         }
         const std::string configured(value);

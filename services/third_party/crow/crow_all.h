@@ -10948,7 +10948,7 @@ namespace crow // NOTE: Already documented in "crow/app.h"
                     }
                 }
 
-                if (mirror_protocols & !requested_subprotocols_header.empty())
+                if (mirror_protocols && !requested_subprotocols_header.empty())
                 {
                     conn->subprotocol_ = requested_subprotocols_header;
                 }

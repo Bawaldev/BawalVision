@@ -60,7 +60,7 @@ def is_placeholder(val: str) -> bool:
 
 def main() -> int:
     created = False
-    updated_keys = []
+    updated_any = False
 
     lines = []
     if ENV_FILE.is_file():
@@ -92,7 +92,7 @@ def main() -> int:
                 if is_placeholder(existing_val):
                     generated_val = SECRET_CONFIG[key]()
                     new_lines.append(f"{key}={generated_val}\n")
-                    updated_keys.append(key)
+                    updated_any = True
                 else:
                     new_lines.append(f"{key}={existing_val}\n")
             else:
@@ -107,21 +107,18 @@ def main() -> int:
         for key in missing_secrets:
             generated_val = SECRET_CONFIG[key]()
             new_lines.append(f"{key}={generated_val}\n")
-            updated_keys.append(key)
+            updated_any = True
 
-    with open(ENV_FILE, "w", encoding="utf-8") as f:
+    # Create/truncate with 0600 atomically so secrets are never briefly world-readable.
+    fd = os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.writelines(new_lines)
-
-    # Restrict permissions to 0600 (read/write only by owner)
-    try:
-        os.chmod(ENV_FILE, stat.S_IRUSR | stat.S_IWUSR)
-    except Exception:
-        pass
+    os.chmod(ENV_FILE, stat.S_IRUSR | stat.S_IWUSR)
 
     if created:
         print(f"[SUCCESS] Created {ENV_FILE.name} from template with 0600 permissions.")
-    if updated_keys:
-        print(f"[SUCCESS] Generated secure random secrets for: {', '.join(updated_keys)}")
+    if updated_any:
+        print("[SUCCESS] Generated required secure random secrets in .env.")
     else:
         print("[INFO] .env already contains all required secrets.")
 

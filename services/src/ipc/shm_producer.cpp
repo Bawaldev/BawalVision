@@ -16,7 +16,7 @@ namespace bawal::ipc {
 bool ShmProducer::init() {
     closeMappings();
 
-    m_shm_fd = shm_open(SHM_NAME, O_RDWR | O_CREAT, 0666);
+    m_shm_fd = shm_open(SHM_NAME, O_RDWR | O_CREAT, 0600);
     if (m_shm_fd < 0) {
         return false;
     }
@@ -26,7 +26,7 @@ bool ShmProducer::init() {
         m_shm_fd = -1;
         return false;
     }
-    (void)fchmod(m_shm_fd, 0666);
+    (void)fchmod(m_shm_fd, 0600);
 
     void* mapped = mmap(nullptr, TOTAL_SHM_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, m_shm_fd, 0);
     if (mapped == MAP_FAILED) {

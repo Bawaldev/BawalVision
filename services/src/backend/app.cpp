@@ -241,11 +241,6 @@ constexpr std::string_view kBatchTemplateName = "batch_report.tex.in";
 /** Locate the multi-page batch LaTeX template relative to the backend CWD or binary. */
 std::filesystem::path resolveBatchTemplatePath() {
     namespace fs = std::filesystem;
-    if (const char* env = std::getenv("BAWAL_BATCH_TEMPLATE");
-        env != nullptr && *env != '\0' && fs::is_regular_file(env)) {
-        return fs::path(env);
-    }
-
     std::error_code ec;
     const fs::path exe_dir = fs::canonical("/proc/self/exe", ec).parent_path();
 

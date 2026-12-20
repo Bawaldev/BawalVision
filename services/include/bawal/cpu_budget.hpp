@@ -1,10 +1,12 @@
 #pragma once
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <thread>
 
 namespace bawal::detail {
@@ -16,6 +18,23 @@ namespace bawal::detail {
  * (container root, systemd slice, a `systemd-run -p CPUQuota=...` scope), which
  * is exactly how a host run can be capped to match a deployment.
  */
+
+/** Reject traversal or unexpected characters in /proc/self/cgroup paths. */
+inline bool isSafeCgroupPath(std::string_view path) {
+    if (path.empty() || path.front() != '/') return false;
+    if (path.find("..") != std::string_view::npos ||
+        path.find("//") != std::string_view::npos) {
+        return false;
+    }
+    for (const char c : path) {
+        if (std::isalnum(static_cast<unsigned char>(c)) == 0 &&
+            c != '/' && c != '_' && c != '-' && c != '.' && c != ':') {
+            return false;
+        }
+    }
+    return true;
+}
+
 inline int cgroupV2QuotaCores() {
     std::string relative = "/";
     if (std::FILE* f = std::fopen("/proc/self/cgroup", "r")) {
@@ -32,7 +51,7 @@ inline int cgroupV2QuotaCores() {
         }
         std::fclose(f);
     }
-    if (relative.empty() || relative.front() != '/') {
+    if (!isSafeCgroupPath(relative)) {
         relative = "/";
     }
 

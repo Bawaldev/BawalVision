@@ -51,22 +51,11 @@ std::string escapeLatex(std::string_view value) {
     return escaped;
 }
 
-fs::path envPath(const char* key) {
-    const char* value = std::getenv(key);
-    if (value == nullptr || *value == '\0') return {};
-    return fs::path(value);
-}
-
 /** Find the report template relative to the backend working directory or binary. */
 fs::path resolveTemplatePath(const fs::path& provided) {
     if (!provided.empty() && fs::is_regular_file(provided)) {
         return provided;
     }
-    if (const fs::path from_env = envPath("BAWAL_REPORT_TEMPLATE");
-        !from_env.empty() && fs::is_regular_file(from_env)) {
-        return from_env;
-    }
-
     std::error_code ec;
     const fs::path exe_dir = fs::canonical("/proc/self/exe", ec).parent_path();
 
@@ -109,7 +98,6 @@ fs::path resolveImagePath(std::string_view url_path) {
     if (filename.empty()) return {};
 
     const fs::path directories[] = {
-        envPath("BAWAL_IMAGE_DIR"),
         fs::path("./data/inspections"),
         fs::path("/app/data/inspections"),
     };
@@ -257,7 +245,7 @@ std::string LatexPdfGenerator::generateReportTex(
     const fs::path& template_path) {
     const fs::path resolved_template = resolveTemplatePath(template_path);
     if (resolved_template.empty()) {
-        std::cerr << "[REPORT] LaTeX template not found (set BAWAL_REPORT_TEMPLATE)\n";
+        std::cerr << "[REPORT] LaTeX template not found\n";
         return {};
     }
 

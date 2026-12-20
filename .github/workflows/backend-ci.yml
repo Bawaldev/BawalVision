@@ -158,7 +158,7 @@ jobs:
           ./deploy/test_api.sh
 
       - name: Set up k6
-        uses: grafana/setup-k6-action@v1
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
 
       - name: Load Test (k6)
         run: |

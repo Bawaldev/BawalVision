@@ -43,7 +43,27 @@ function imageUrl(record: InspectionAuditRecord, host?: string): string {
 }
 
 function escapeCell(value: string | number): string {
-    return String(value).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+    let out = '';
+    for (const ch of String(value)) {
+        if (ch === '\\') out += '\\\\';
+        else if (ch === '|') out += '\\|';
+        else if (ch === '\n' || ch === '\r') out += ' ';
+        else out += ch;
+    }
+    return out;
+}
+
+function escapeLatex(value: string | number | undefined): string {
+    let out = '';
+    for (const ch of String(value ?? '')) {
+        if (ch === '\\') out += '\\textbackslash{}';
+        else if (ch === '&') out += '\\&';
+        else if (ch === '%') out += '\\%';
+        else if (ch === '#') out += '\\#';
+        else if (ch === '_') out += '\\_';
+        else out += ch;
+    }
+    return out;
 }
 
 function isoOrRaw(value: string): string {
@@ -405,13 +425,7 @@ export async function downloadMarkdownPdf(
 }
 
 export function generateInspectionLatex(record: InspectionAuditRecord): string {
-    const esc = (s: string | number | undefined) =>
-        String(s ?? '')
-            .replace(/\\/g, '\\textbackslash ')
-            .replace(/_/g, '\\_')
-            .replace(/%/g, '\\%')
-            .replace(/#/g, '\\#')
-            .replace(/&/g, '\\&');
+    const esc = escapeLatex;
 
     const detections = record.detections || [];
     const dateStr = record.timestamp || new Date().toISOString();

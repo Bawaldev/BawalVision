@@ -635,10 +635,6 @@ std::vector<uint8_t> decodeDataUriImage(std::string_view target) {
 
 std::vector<fs::path> allowedImageRoots() {
     std::vector<fs::path> roots;
-    if (const char* configured = std::getenv("BAWAL_IMAGE_DIR");
-        configured != nullptr && *configured != '\0') {
-        roots.emplace_back(configured);
-    }
     roots.emplace_back("./data/inspections");
     roots.emplace_back("/app/data/inspections");
     roots.emplace_back("/tmp/bawal_batches");
